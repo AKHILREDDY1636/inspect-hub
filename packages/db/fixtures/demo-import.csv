@@ -1,0 +1,10 @@
+reference,property_address,postcode,inspected_on,property_type,occupied,access_granted,wall_condition,cracks_visible,window_condition,damp_visible,roof_condition,roof_type,missing_tiles,gutters_clear,roof_leaks,ceiling_condition,floor_condition,damp_inside,smoke_alarms_working,co_alarm_present,electrics_condition,asbestos_suspected,overall_risk,follow_up_needed,roof_age_years,roof_notes
+DEMO-001,1 High Street,AB1 2CD,2026-12-01,house,yes,yes,good,yes,good,yes,poor,pitched,yes,yes,yes,good,good,yes,yes,yes,good,yes,low,yes,42,"Moss on north side, two cracked tiles"
+DEMO-002,1 High Street,AB1 2CD,2026-12-01,house,yes,yes,good,yes,good,yes,Good,pitched,yes,yes,yes,good,good,yes,yes,yes,good,yes,low,yes,8,
+DEMO-003,1 High Street,AB1 2CD,2026-12-01,house,yes,yes,good,yes,good,yes,fair,pitched,yes,no,yes,good,good,yes,yes,yes,good,yes,low,yes,,Gutters need clearing
+DEMO-004,1 High Street,AB1 2CD,2026-12-01,house,yes,yes,good,yes,good,yes,POOR,pitched,yes,yes,yes,good,good,yes,yes,yes,good,yes,low,yes,31,
+DEMO-005,1 High Street,AB1 2CD,2026-12-01,house,yes,yes,good,yes,good,yes,awful,pitched,yes,yes,yes,good,good,yes,yes,yes,good,yes,low,yes,,
+DEMO-006,1 High Street,AB1 2CD,01/12/2026,house,yes,yes,good,yes,good,yes,good,pitched,yes,yes,yes,good,good,yes,yes,yes,good,yes,low,yes,,
+DEMO-007,only,three
+DEMO-002,1 High Street,AB1 2CD,2026-12-01,house,yes,yes,good,yes,good,yes,good,pitched,yes,yes,yes,good,good,yes,yes,yes,good,yes,low,yes,,
+DEMO-008,1 High Street,AB1 2CD,2026-12-01,house,yes,yes,good,yes,good,yes,Fair,pitched,yes,yes,yes,good,good,yes,yes,yes,good,yes,low,yes,12,
