@@ -224,8 +224,8 @@ These aren't repeated for each endpoint:
 - **Errors**, in this order (RULES.md §2):
   - `404 NOT_FOUND`;
   - `403 FORBIDDEN` if the user isn't the owner;
-  - `409 VERSION_CONFLICT`, with `currentVersion` (EC-REP-1, EC-REP-2);
   - `409 REPORT_LOCKED`, with `currentStatus` (EC-REP-6);
+  - `409 VERSION_CONFLICT`, with `currentVersion` (EC-REP-1, EC-REP-2);
   - `422 REASON_REQUIRED` (EC-REP-3);
   - `422 VALIDATION_FAILED`, with `fields` (EC-REP-5, EC-REP-7, EC-REP-12).
 - **Audit:** `report.draft_edited` for a draft; `report.edited` with the reason for a submitted report. Both record each changed field's old and new value.
@@ -235,11 +235,11 @@ These aren't repeated for each endpoint:
 - **Request:** `{ "version": 5 }`. Submits the answers already saved; save first if there are unsaved changes.
 - **Validation:** `submit` mode, on the stored answers.
 - **Response:** `200 Report`, with status `submitted` and `submittedAt` set.
-- **Errors:**
+- **Errors**, in this order (RULES.md §2):
   - `404`;
   - `403`;
-  - `409 VERSION_CONFLICT`;
   - `409 INVALID_TRANSITION` if the report isn't a draft. That includes a second click on Submit (EC-REP-9).
+  - `409 VERSION_CONFLICT`;
   - `422 VALIDATION_FAILED`, listing every failing field (EC-REP-8).
 - **Audit:** `report.submitted`.
 

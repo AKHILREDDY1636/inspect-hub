@@ -103,13 +103,14 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON session            TO inspecthub_app;  -
 Every database call the API or the worker makes runs inside a transaction opened by one helper:
 
 ```js
-// packages/core/db/withTenant.js
-export function withTenant(knex, tenantId, work) {
+// packages/core/src/db/withTenant.js
+export function withTenant(knex, { tenantId, actor = null, requestId = null }, work) {
   return knex.transaction(async (trx) => {
     // is_local = true is SET LOCAL: the value disappears at COMMIT or ROLLBACK,
     // so it can never leak to the next request through the connection pool.
     await trx.raw("select set_config('app.tenant_id', ?, true)", [tenantId]);
-    return work(trx);
+    // Services pass ctx explicitly to every repository and to recordAudit.
+    return work(Object.freeze({ trx, tenantId, actor, requestId }));
   });
 }
 ```
