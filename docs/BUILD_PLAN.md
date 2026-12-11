@@ -9,7 +9,7 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
 ## 0. Before starting (not counted in the 2 hours)
 
 - [ ] **Settle the open consistency fixes** across the documents:
-  - RLS and audit partitioning are in the MVP, as DATA_MODEL.md designs them. This plan assumes they are.
+  - RLS is in the MVP; audit partitioning is out and documented as the next step (decided before Phase 2).
   - Check the status **before** the version.
   - Add an admin list of reports.
   - The other fixes from the consistency review.
@@ -74,7 +74,7 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
 
 ## Phase 2 — Database and isolation (15 min)
 
-**Goal:** the whole schema, with indexes, row-level security, grants, and the partitioned append-only audit log, plus the `withTenant` helper and the test harness. Every later phase builds on this.
+**Goal:** the whole schema, with indexes, row-level security, grants, and the append-only audit log, plus the `withTenant` helper and the test harness. Every later phase builds on this.
 
 **Tasks**
 - The six migrations from STRUCTURE.md §6, written from DATA_MODEL.md §2–§6:
@@ -82,9 +82,9 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
   - tenants, users and sessions;
   - templates;
   - imports and reports (including `import_row_results`, created after `reports`);
-  - `audit_log` with its partitions, `audit_ensure_partitions()` and the append-only trigger;
+  - `audit_log` as one plain table with its two indexes and the append-only triggers (no partitioning; DATA_MODEL.md §5.7);
   - RLS policies, `FORCE ROW LEVEL SECURITY`, and the grants to the app role.
-- `packages/core/src/db`: `createKnex` (camelCase conversion of **top-level** column names only), `withTenant`, `assertTenant`, `pgErrors`.
+- `packages/core/src/db`: `createKnex` (camelCase conversion of **top-level** column names only), `withTenant` (gives the work function `ctx = { trx, tenantId, actor, requestId }`), `assertTenant`. The Postgres error mapping waits for Phase 4, because it needs the typed errors from Phase 3.
 - `packages/core/src/audit/record.js`: `recordAudit` and `recordAuditMany`.
 - Test harness: global setup that recreates `db-test` and runs the migrations as the owner, then `test/factories.js` (`createTenant`, `createUser`, `createTemplate`, `createReport`) connecting as the app role.
 
@@ -92,8 +92,7 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
 - `inspecthub_app` has neither `rolsuper` nor `rolbypassrls`. Every table with a `tenant_id` column has RLS enabled and forced.
 - Outside `withTenant`, a `SELECT` returns 0 rows and an `INSERT` fails with `42501` (EC-TEN-4).
 - In tenant B's context, tenant A's rows are invisible. A report with tenant B's template and tenant A's ID fails on its foreign key (`23503`).
-- `UPDATE`, `DELETE` and `TRUNCATE` on `audit_log` fail as the app; `SELECT` from a partition directly fails as the app; `UPDATE` fails as the owner, through the trigger (EC-AUD-2).
-- `audit_ensure_partitions(3)` creates the expected partitions, and running it twice changes nothing.
+- `UPDATE`, `DELETE` and `TRUNCATE` on `audit_log` fail as the app; as the owner, with the tenant set, they fail through the triggers (EC-AUD-2).
 - The `CHECK` constraints on `reports` reject impossible states (for example `in_review` with no assignee).
 
 **Done when** `npm run db:migrate` works on an empty database, and every test above passes.
@@ -103,9 +102,9 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
 **Commits**
 - `feat(db): add tenants, users, sessions and templates tables`
 - `feat(db): add reports and imports tables with composite tenant keys and indexes`
-- `feat(db): add monthly-partitioned append-only audit log`
+- `feat(db): add append-only audit log`
 - `feat(db): enforce tenant isolation with forced row-level security and grants`
-- `feat(core): add withTenant transaction helper and postgres error mapping`
+- `feat(core): add withTenant transaction helper and audit recorder`
 - `test(db): prove isolation, grants and audit immutability`
 
 ---
@@ -154,6 +153,7 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
 **Goal:** a working Express API for signing in, users, templates and the whole inspector flow. Every change is audited in the same transaction, and the seeds create the demo tenants and the 60-field template with a v2.
 
 **Tasks**
+- `packages/core/src/db/pgErrors.js`: Postgres error codes (`23505`, `23503`, `23514`, `42501`) → the typed errors from Phase 3 (RULES.md §7).
 - `apps/api`: `createApp(deps)`, `config.js`, and middleware: request context, `helmet`, body limits, session, CSRF header, `loadUser`, `requireAuth`, `errorHandler`. Plus `http/` (schemas, cursor, presenters) and `/api/health` (STRUCTURE.md §3.1).
 - **Auth:** login (organisation code → tenant → user, and a dummy hash check when no user is found), logout, me.
 - **Users:** list, directory, add, change role, remove (deactivate and delete the user's sessions), refusing changes to the admin's own account.
@@ -166,7 +166,7 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
   It runs in **one transaction** under a Postgres advisory lock, and is **idempotent**: if the demo tenants' fixed codes already exist, it does nothing. A failure partway leaves no demo data, and running it again changes nothing. The services accept the seed's outer transaction, so their `withTenant` calls become savepoints inside it.
 - **Database setup** (`npm run db:setup -w @inspecthub/db`, `packages/db/src/setup.js`), connecting as **the owner**, in this order:
   1. Knex `migrate:latest`;
-  2. pg-boss: start once as the owner with its migrations on, which creates or upgrades the `pgboss` schema; create the queues (`import.process`, `import.sweep`, `audit.ensure-partitions`); stop;
+  2. pg-boss: start once as the owner with its migrations on, which creates or upgrades the `pgboss` schema; create the queues (`import.process`, `import.sweep`); stop;
   3. grant `inspecthub_app` `USAGE` on `pgboss`, `SELECT, INSERT, UPDATE, DELETE` on its tables, `USAGE, SELECT` on its sequences and `EXECUTE` on its functions, plus `ALTER DEFAULT PRIVILEGES` so tables pg-boss adds in a later upgrade are covered too;
   4. the seed.
 
@@ -309,7 +309,6 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
 - **`apps/worker`:**
   - the `import.process` handler (STRUCTURE.md §4), with an `afterChunk` hook so tests can inject failures;
   - the `import.sweep` schedule, every minute;
-  - the `audit.ensure-partitions` schedule, daily;
   - stopping cleanly on `SIGTERM`.
 - **`worker` service in Docker Compose:** reuses the `inspecthub:local` image, depends on `migrate` with `condition: service_completed_successfully`, and gets only `DATABASE_URL_APP`. It starts pg-boss with `migrate: false`. The queues already exist from `db:setup`; the worker registers its handlers and its schedules (`boss.schedule`, which only writes rows).
 - **A demo CSV** in `packages/db/fixtures/`, with good rows, bad rows and a duplicate reference.
@@ -349,7 +348,6 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
 - `feat(imports): accept csv uploads and queue them for background processing`
 - `feat(worker): process imports in idempotent chunks with per-row results`
 - `feat(worker): retry failed imports and re-queue stuck ones`
-- `feat(worker): create audit log partitions ahead on a daily schedule`
 - `test(imports): cover bad files, partial failures, re-uploads, crashes and duplicate runs`
 
 ---

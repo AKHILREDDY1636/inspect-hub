@@ -170,15 +170,18 @@ Each decision lists the options, the choice, why it was made, and when we'd chan
 
 ### 3.6 Tenant isolation
 - **Options:** `tenant_id` in every query; Postgres row-level security (RLS); a schema or database per tenant.
-- **Choice:** `tenant_id` in every query, enforced in the data-access layer (no function runs without it), backed by composite foreign keys on `(tenant_id, id)` and an isolation test suite.
-- **Why:** it's the simplest approach that holds. Composite keys make references across tenants impossible inside the database. RLS adds real safety, but its traps cost time:
-  - the tenant must be set with `SET LOCAL` in every transaction, or it leaks through the connection pool;
-  - `FORCE ROW LEVEL SECURITY` is needed so the table owner doesn't bypass it;
-  - migrations need a separate database role;
-  - the worker must set the tenant too.
+- **Choice:** **Postgres RLS**, forced on every table holding tenant data, **plus** `tenant_id` in every query and composite foreign keys on `(tenant_id, id)` (DATA_MODEL.md §2–§3).
+  - Every transaction sets the tenant with `SET LOCAL` through one helper, `withTenant`.
+  - The application connects as a role that can't bypass RLS and owns no tables; migrations run as a separate owner role.
+  - Missing tenant context fails closed: queries return no rows.
+- **Why:** with `tenant_id` in queries alone, one forgotten `WHERE` leaks another tenant's data. RLS makes the database enforce isolation even when the code has a bug. Its known traps are each handled explicitly:
+  - the tenant is set with `SET LOCAL`, so it can't leak to the next request through the connection pool;
+  - `FORCE ROW LEVEL SECURITY` stops the table owner bypassing it;
+  - migrations use a separate database role;
+  - the worker sets the tenant from each job.
 
-  A schema per tenant doesn't scale to managing migrations across 50 tenants.
-- **When I'd change it:** RLS is the first thing I'd add after the MVP. Nothing would be wasted, because the existing `tenant_id` columns are exactly what the RLS policies would use. A database per tenant only makes sense if a tenant contractually requires physical separation.
+  Explicit `tenant_id` conditions stay too, because the indexes start with `tenant_id`. A schema per tenant doesn't scale to managing migrations across 50 tenants.
+- **When I'd change it:** a database per tenant only makes sense if a tenant contractually requires physical separation.
 
 ### 3.7 Background jobs
 - **Options:** pg-boss (a queue in Postgres); BullMQ with Redis; RabbitMQ.
@@ -290,7 +293,7 @@ Each entry gives the design choice, the risk it handles, and how it's proven. A 
 | A separate worker; pg-boss claims jobs with `SKIP LOCKED` | Imports slowing the API; workers unable to scale independently | Test: two workers on one import create no duplicates (EC-BLK-12) |
 | Imports commit in chunks of about 500 rows, with batched inserts | Huge transactions; losing all progress on a failure | Check: a 10k-row import finishes within a stated time, and progress advances after each chunk |
 | Sessions in Postgres; the API keeps no state between requests | Being stuck with a single API instance | Check: two `api` containers, and sign-in works through either |
-| Two indexes on `audit_log`; monthly partitioning designed but not built | History queries slowing as audit grows to about 55M rows | Plan: a report's history and the tenant audit log, on about 5M generated audit rows |
+| One `audit_log` table with two indexes; monthly partitioning designed but not built (DATA_MODEL.md §5.7) | History queries slowing as audit grows to about 55M rows | Plan: a report's history and the tenant audit log, on about 5M generated audit rows |
 
 ### Performance
 
@@ -306,7 +309,7 @@ Each entry gives the design choice, the risk it handles, and how it's proven. A 
 
 | Choice | Risk handled | Proof |
 |---|---|---|
-| `tenantId` required by every data-access function; composite foreign keys | Cross-tenant leaks or references | Tests EC-TEN-1 to EC-TEN-3: tenant B gets `404`, `422` or empty results for tenant A's IDs. Test: a direct cross-tenant insert fails on its foreign key. |
+| Forced RLS on every tenant table, set per transaction by `withTenant`; `tenantId` required by every data-access function; composite foreign keys | Cross-tenant leaks or references, including from a query that forgets its tenant condition | Tests as the app role: a query with no `WHERE` returns only the current tenant's rows; with no tenant set, it returns nothing (EC-TEN-4); a cross-tenant insert fails. Tests EC-TEN-1 to EC-TEN-3 through the API. |
 | The permission table in `domain`; services check it on every use case | Role checks living only in the UI or in scattered routes | A test covering every role × action × status, and API tests calling endpoints with the wrong role (EC-TEN-8) |
 | Sessions in Postgres, reloaded on every request and deleted when a user is removed | Removed or demoted users keeping access; session fixation | Tests EC-USR-1 and EC-USR-2 |
 | Changes require JSON or a custom header; the cookie is `SameSite=Lax` | Cross-site request forgery, including through multipart uploads | Test: a change without the header gets `403` |
@@ -350,8 +353,8 @@ Each entry gives the design choice, the risk it handles, and how it's proven. A 
 | Background worker | One `worker` container | Several worker instances, scaled on queue depth |
 | Job queue | pg-boss in the same Postgres | The same. If queue load ever competed with application queries, it would move to its own Postgres database. |
 | Uploaded files | The `import_files` table (`bytea`) | Object storage (e.g. S3) behind the same `putFile`/`getFile` interface, with a lifecycle rule to delete old files |
-| Tenant isolation | `tenant_id` in every query, composite foreign keys and tests | The same, plus Postgres row-level security as a second guard |
-| Audit log | One table with two indexes | Partitioned by month, with old partitions archived to cheaper storage after the retention period |
+| Tenant isolation | Forced row-level security, `tenant_id` in every query, composite foreign keys and tests | The same |
+| Audit log | One append-only table with two indexes | Partitioned by month, with old partitions archived to cheaper storage after the retention period (DATA_MODEL.md §5.7) |
 | Secrets | A `.env` file (gitignored), with `.env.example` committed | A secrets manager, injected as environment variables |
 | HTTPS and cookies | Plain HTTP on localhost; the session cookie isn't `Secure` | HTTPS ends at the load balancer; cookies are `Secure`, plus HSTS |
 | Sign-in | Organisation code, email and password; admin-set temporary passwords | The same, plus a forced password change, password reset by email, rate limiting and login auditing. Optionally OIDC single sign-on. |

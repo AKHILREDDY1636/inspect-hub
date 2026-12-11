@@ -2,7 +2,7 @@
 
 The PostgreSQL schema: tables, constraints, indexes, database roles, row-level security, audit partitioning, and the SQL behind the operations that must be correct under concurrency. IDs such as `A-21` or `EC-REV-1` refer to [REQUIREMENTS.md](REQUIREMENTS.md). The components and technology choices are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-> **Scope change.** This model includes Postgres **row-level security (RLS)** and **monthly partitioning of the audit log**. REQUIREMENTS.md (MVP scope, "Out") and ARCHITECTURE.md (§3.6, §5) still list both as out of the MVP. Those documents need updating to match.
+> **Scope.** Postgres **row-level security (RLS)** is in the MVP. **Monthly partitioning of the audit log is not:** the MVP uses a plain `audit_log` table with the same indexes and the same append-only protections. Partitioning is the documented next step (§5.7).
 
 Target: PostgreSQL 17. Nothing here needs a version newer than 13, and no extensions are used.
 
@@ -30,7 +30,7 @@ There are three roles. Only the bootstrap superuser can bypass RLS, and the appl
 | Role | Login | Used by | Owns | Can bypass RLS |
 |---|---|---|---|---|
 | `postgres` (superuser) | yes | The Docker init script only: creates the other roles and the database | n/a | yes (superuser) |
-| `inspecthub_owner` | yes | The one-shot `migrate` service only: Knex migrations, pg-boss schema setup, the seed | All tables, functions and the `audit_log` partitions, and the `pgboss` schema | **no** (`NOBYPASSRLS`, and every tenant table has `FORCE ROW LEVEL SECURITY`) |
+| `inspecthub_owner` | yes | The one-shot `migrate` service only: Knex migrations, pg-boss schema setup, the seed | All tables and functions, and the `pgboss` schema | **no** (`NOBYPASSRLS`, and every tenant table has `FORCE ROW LEVEL SECURITY`) |
 | `inspecthub_app` | yes | The API and the worker | Nothing: it gets only the grants below, and no DDL rights anywhere | **no** (`NOBYPASSRLS`, not a table owner) |
 
 ```sql
@@ -93,8 +93,6 @@ GRANT SELECT, INSERT                 ON import_row_results TO inspecthub_app;
 GRANT SELECT, INSERT                 ON audit_log          TO inspecthub_app;  -- insert-only: no UPDATE, DELETE or TRUNCATE
 GRANT SELECT, INSERT, UPDATE, DELETE ON session            TO inspecthub_app;  -- connect-pg-simple prunes expired sessions
 ```
-
-The app role has no grants on the individual `audit_log_YYYY_MM` partitions. It can only reach audit rows through the parent table, which is where the RLS policy applies (section 6).
 
 ---
 
@@ -390,7 +388,7 @@ CREATE INDEX session_expire_idx ON session (expire);
 
 Removing a user also runs `DELETE FROM session WHERE sess->>'userId' = $1`. That's the belt; the braces are the active-user check on every request.
 
-### 5.7 `audit_log` (partitioned by month)
+### 5.7 `audit_log`
 
 ```sql
 CREATE TABLE audit_log (
@@ -411,60 +409,22 @@ CREATE TABLE audit_log (
   reason       text,
   import_id    uuid,                                 -- set on entries written by an import
   request_id   text,                                 -- links the entry to the API log line
-  PRIMARY KEY (id, created_at),                      -- a partitioned table's key must include created_at
+  PRIMARY KEY (id),
+  FOREIGN KEY (tenant_id) REFERENCES tenants (id),
   FOREIGN KEY (tenant_id, actor_id) REFERENCES users (tenant_id, id),
   -- A backstop for FR-REP-5 and FR-REV-9: these actions can't be stored without a real reason.
   CHECK (action NOT IN ('report.edited', 'report.approved', 'report.rejected')
          OR length(btrim(coalesce(reason, ''))) > 0)
-) PARTITION BY RANGE (created_at);
+);
 ```
 
 - **`report.draft_edited` and `report.edited`** are separate actions, so the database can require a reason for edits after submission (`report.edited`) without requiring one for draft saves.
 - **`entity_id` has no foreign key:** it points at different tables depending on `entity_type`. The entities are never deleted, so it can't dangle.
 
-#### Partitions
-
-```sql
--- Safety net: a row outside every monthly range still gets stored, never rejected.
-CREATE TABLE audit_log_default PARTITION OF audit_log DEFAULT;
-
--- Creates this month's partition and the next `months_ahead`, if they're missing.
-CREATE FUNCTION audit_ensure_partitions(months_ahead integer DEFAULT 3)
-RETURNS void
-LANGUAGE plpgsql
-SECURITY DEFINER                       -- runs as inspecthub_owner, which owns audit_log
-SET search_path = public, pg_temp
-AS $$
-DECLARE
-  month_start date := date_trunc('month', now() AT TIME ZONE 'UTC')::date;
-  from_ts timestamptz;
-  to_ts   timestamptz;
-  part    text;
-BEGIN
-  FOR i IN 0..months_ahead LOOP
-    from_ts := (month_start + make_interval(months => i))     AT TIME ZONE 'UTC';
-    to_ts   := (month_start + make_interval(months => i + 1)) AT TIME ZONE 'UTC';
-    part    := 'audit_log_' || to_char(from_ts AT TIME ZONE 'UTC', 'YYYY_MM');
-    IF to_regclass(part) IS NULL THEN
-      EXECUTE format('CREATE TABLE %I PARTITION OF audit_log FOR VALUES FROM (%L) TO (%L)',
-                     part, from_ts, to_ts);
-    END IF;
-  END LOOP;
-END
-$$;
-REVOKE ALL ON FUNCTION audit_ensure_partitions(integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION audit_ensure_partitions(integer) TO inspecthub_app;
-```
-
-- **When it runs:** the migration calls `audit_ensure_partitions(3)`, and the worker runs it on a daily pg-boss schedule. That's the app role's only way to cause DDL, and the function can only create the next few monthly partitions.
-- **Why the function is `SECURITY DEFINER`:** the app role has no `CREATE` rights, and shouldn't.
-- **The default partition** should always be empty. A check (and in production, an alert) watches `SELECT count(*) FROM audit_log_default`. Postgres refuses to create a monthly partition while the default partition holds rows in that month's range, so the daily schedule creates partitions three months ahead.
-- **Retention:** after 3 years (A-27), whole months are detached (`ALTER TABLE audit_log DETACH PARTITION …`) and archived. Rows are never deleted one by one. Built later, not in the MVP.
-
 #### Making it append-only
 
-1. **Grants:** the app role has `SELECT` and `INSERT` on the parent and nothing on the partitions. Postgres refuses `UPDATE`, `DELETE` and `TRUNCATE` with `42501 permission denied`.
-2. **A trigger, for every role except the superuser,** including the owner:
+1. **Grants:** the app role has only `SELECT` and `INSERT`. Postgres refuses `UPDATE`, `DELETE` and `TRUNCATE` with `42501 permission denied`.
+2. **Triggers, for every role except the superuser,** including the owner:
 
    ```sql
    CREATE FUNCTION audit_log_reject_change() RETURNS trigger
@@ -476,12 +436,27 @@ GRANT EXECUTE ON FUNCTION audit_ensure_partitions(integer) TO inspecthub_app;
 
    CREATE TRIGGER audit_log_append_only
      BEFORE UPDATE OR DELETE ON audit_log
-     FOR EACH ROW EXECUTE FUNCTION audit_log_reject_change();   -- cloned onto every partition
+     FOR EACH ROW EXECUTE FUNCTION audit_log_reject_change();
+
+   CREATE TRIGGER audit_log_no_truncate
+     BEFORE TRUNCATE ON audit_log
+     FOR EACH STATEMENT EXECUTE FUNCTION audit_log_reject_change();
    ```
 
-3. **RLS:** the `tenant_isolation` policy on the parent covers both reads and inserts.
+3. **RLS:** the `tenant_isolation` policy covers both reads and inserts.
 
-**What this doesn't stop:** a superuser, who can disable triggers or drop tables. Production defends against that operationally: nobody logs in as the superuser day to day, and old partitions are archived to write-once storage.
+**What this doesn't stop:** a superuser, who can disable triggers or drop tables. Production defends against that operationally: nobody logs in as the superuser day to day, and audit data is copied to write-once storage.
+
+#### Next step: monthly partitioning (not in the MVP)
+
+At about 50,000 events a day, the table reaches about 55M rows in 3 years (NFR-PERF-7). The two indexes keep a report's history and the tenant-wide log fast at that size, so the MVP keeps one plain table. Partitioning becomes worth it for **retention**: dropping or archiving a whole month is cheap, while deleting millions of rows from one table isn't, and the append-only trigger forbids it anyway.
+
+The design for later:
+- `audit_log` becomes `PARTITION BY RANGE (created_at)`, with one partition per month and a `DEFAULT` partition as a safety net. The primary key becomes `(id, created_at)`, because a partitioned table's key must include the partition column.
+- A `SECURITY DEFINER` function owned by `inspecthub_owner` creates the next few months' partitions. The worker calls it on a daily schedule, so the app role still never runs DDL itself.
+- The app role keeps grants on the parent only. Reading a partition directly would bypass the parent's RLS policy, so the partitions get no grants.
+- Retention detaches whole months and archives them; rows are never deleted one by one.
+- **Migrating** from the plain table: create the partitioned table under a new name, copy the rows across in batches, then swap the names in one transaction, during a short maintenance window. That runs as the owner, because the append-only triggers block any other route.
 
 ---
 
@@ -520,7 +495,7 @@ Those are nine indexes on `reports`. At about 10,000 new reports a day, the extr
 | `imports (tenant_id, uploaded_by, created_at DESC)` | An inspector's import list |
 | `imports (tenant_id, status, created_at) WHERE status IN ('queued', 'running')` | The worker's sweep for stuck imports |
 | `import_row_results PRIMARY KEY (import_id, row_number)` | The import summary and per-row errors; resuming after a crash (`max(row_number)`) |
-| `audit_log (tenant_id, entity_type, entity_id, created_at DESC)` | A report's history (FR-AUD-6), on every partition |
+| `audit_log (tenant_id, entity_type, entity_id, created_at DESC)` | A report's history (FR-AUD-6) |
 | `audit_log (tenant_id, created_at DESC, id DESC)` | The admin's tenant-wide audit log, filtered by time and paged by keyset (FR-AUD-7) |
 | `session_expire_idx (expire)` | `connect-pg-simple` pruning expired sessions |
 
@@ -723,8 +698,8 @@ Statements that modify data inside `WITH` always run, even when nothing reads th
 ### 8.5 A report's history and the tenant audit log
 
 ```sql
--- A report's history. Bounding by the report's created_at lets Postgres skip
--- every partition from before the report existed.
+-- A report's history. The created_at bound costs nothing now, and lets Postgres skip
+-- older months once the table is partitioned (§5.7).
 SELECT created_at, actor_id, action, changes, reason
 FROM audit_log
 WHERE tenant_id = $1 AND entity_type = 'report' AND entity_id = $2
@@ -735,7 +710,7 @@ ORDER BY created_at DESC;
 SELECT id, created_at, actor_id, entity_type, entity_id, action, changes, reason
 FROM audit_log
 WHERE tenant_id = $1
-  AND created_at >= $2 AND created_at < $3   -- prunes to the partitions in range
+  AND created_at >= $2 AND created_at < $3   -- a bounded range scan on the second audit index
   AND action = $4                            -- optional
   AND actor_id = $5                          -- optional
   AND (created_at, id) < ($6, $7)            -- cursor
@@ -765,8 +740,7 @@ WHERE tenant_id = $1 AND status = 'queued' AND created_at < now() - interval '2 
 | Missing tenant context fails closed | Test: as the app role, outside `withTenant`, `SELECT count(*) FROM reports` returns 0, and an `INSERT` fails with `42501` (EC-TEN-4) |
 | Tenants can't see each other's rows | Tests EC-TEN-1 to EC-TEN-3 through the API, and directly: in tenant B's context, a query for tenant A's IDs returns nothing |
 | Cross-tenant references are impossible | Test: inserting a report with tenant A's ID and tenant B's template fails with `23503` |
-| The audit log is append-only | Tests: as the app role, `UPDATE`, `DELETE` and `TRUNCATE` on `audit_log` fail with `42501`, and so does `SELECT` from `audit_log_2026_12` directly. As the owner, `UPDATE` fails with the trigger's exception (EC-AUD-2). |
-| Partitions keep coming | Test: `audit_ensure_partitions(3)` is idempotent and creates the expected tables. Check: `audit_log_default` stays empty. |
+| The audit log is append-only | Tests: as the app role, `UPDATE`, `DELETE` and `TRUNCATE` on `audit_log` fail with `42501`. As the owner, with the tenant set so the rows are visible, `UPDATE`, `DELETE` and `TRUNCATE` fail with the triggers' exception (EC-AUD-2). |
 | Exactly one self-assign wins | Test: two connections run section 8.3 at once (released together with `Promise.all`). Exactly one row is updated, and one audit entry exists (EC-REV-1). |
 | Stale saves are rejected | Test: two saves with the same `version`; the second gets `409` and writes no audit entry (EC-REP-1) |
 | Imports are idempotent | Tests: run a chunk twice; throw after chunk 3 and re-run; import the same file twice. In each case the report count equals the number of unique valid references, with two audit entries per created report (EC-BLK-9, EC-BLK-11, EC-BLK-12). |
@@ -779,5 +753,5 @@ WHERE tenant_id = $1 AND status = 'queued' AND created_at < now() - interval '2 
 - **The planner's estimate for `@>`.** Postgres uses a fixed guess for how many rows a JSONB containment condition matches. For a *rare* value combined with a broad filter, it may choose the ordered index R7 and check `answers` row by row through a large tenant. That could take hundreds of milliseconds at 200k reports. The query plans on generated data will show whether this happens; the fix is the typed side table for filterable fields (ARCHITECTURE.md §3.5).
 - **Combinations of filters** without a matching index (for example status + inspector + date range) rely on one index plus row filtering. That's fine when one condition is selective, slower when none is. The plans will show which combinations need an index.
 - **Size of `reports`:** about 1M rows × about 3 KB of answers, so roughly 3–4 GB with TOAST, plus the GIN index, which is often 30–50% of the JSONB size. That fits comfortably on one managed Postgres instance.
-- **Size of the audit log:** about 55M rows over 3 years, so about 1.5M rows per monthly partition. Report history touches every partition since the report was created. That's one index probe per partition, a few milliseconds each.
+- **Size of the audit log:** about 55M rows over 3 years in one table. Both audit queries are index range scans, so they stay fast; what doesn't scale is **retention**, because removing old rows would mean deleting millions of them. Monthly partitioning (§5.7) is the planned fix.
 - **Uploaded files in `bytea`:** fine at about 5 imports a day per tenant. They'd move to object storage in production (ARCHITECTURE.md §3.16).

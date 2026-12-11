@@ -108,7 +108,7 @@ flowchart TB
 | **Middleware** (`apps/api/src/middleware`) | Request ID and logging, `helmet`, body size limits, session, the CSRF header check, loading the current user, error handling | Touch business data, other than loading the current user |
 | **Routes** (`apps/api/src/routes`) | Parse and validate the *shape* of the request with Zod; call one service function; turn the result into the response body with a presenter | Open transactions, call repositories, decide permissions or statuses |
 | **Services** (`packages/core/src/modules/*/service.js`) | One exported function per use case. Opens the tenant transaction, loads data through repositories, asks `domain` what's allowed, writes the change and its audit entry, returns plain objects. | Know about HTTP (`req`, `res`, status codes) or pg-boss jobs, except for enqueuing through `core/jobs` |
-| **Repositories** (`packages/core/src/modules/*/repo.js`) | Knex queries. Every function takes `(trx, tenantId, …)` and throws if `tenantId` is missing. Converts column names between snake_case and camelCase. Turns Postgres errors into typed errors. | Make decisions, open or commit transactions |
+| **Repositories** (`packages/core/src/modules/*/repo.js`) | Knex queries. Every function takes `ctx` first and throws if `ctx.tenantId` is missing. Converts column names between snake_case and camelCase. Turns Postgres errors into typed errors. | Make decisions, open or commit transactions |
 | **Job handlers** (`apps/worker/src/handlers`) | Parse job data with Zod; call services; let errors go back to pg-boss to retry | Write SQL, or contain import rules |
 
 ### 3.1 `apps/api`
@@ -157,14 +157,15 @@ packages/core/src/
 ├── index.js                  Exports the services, createKnex and the job names
 ├── db/
 │   ├── knex.js               createKnex(url): pool settings; camelCase conversion of top-level column names only
-│   ├── withTenant.js         withTenant(knex, tenantId, work): a transaction + set_config('app.tenant_id', …, true)
+│   ├── withTenant.js         withTenant(knex, { tenantId, actor, requestId }, (ctx) => …): a transaction +
+│   │                         set_config('app.tenant_id', …, true); ctx = { trx, tenantId, actor, requestId }
 │   ├── assertTenant.js       Throws if a repository receives no tenantId
-│   └── pgErrors.js           23505, 23503, 23514 and 42501 → typed errors (RULES.md §7)
+│   └── pgErrors.js           23505, 23503, 23514 and 42501 → typed errors (RULES.md §7); added in Phase 4
 ├── audit/
-│   ├── record.js             recordAudit(trx, entry) and recordAuditMany(trx, entries)
+│   ├── record.js             recordAudit(ctx, entry) and recordAuditMany(ctx, entries)
 │   └── repo.js               Insert, report history, tenant-wide log query
 ├── jobs/
-│   └── queue.js              JOBS = { importProcess, importSweep, auditPartitions }; enqueueImport(boss, ids)
+│   └── queue.js              JOBS = { importProcess, importSweep }; enqueueImport(boss, ids)
 └── modules/
     ├── auth/        service.js  (login, loadActor)        repo.js (tenants by code, users by email)
     ├── users/       service.js  (list, directory, add, changeRole, remove)      repo.js
@@ -183,26 +184,26 @@ packages/core/src/
 ```js
 // packages/core/src/modules/reports/service.js
 export function saveAnswers({ knex }, actor, reportId, input) {
-  return withTenant(knex, actor.tenantId, async (trx) => {                     // ① one transaction, tenant set
-    const report = await repo.findById(trx, actor.tenantId, reportId);
+  const scope = { tenantId: actor.tenantId, actor, requestId: actor.requestId };
+  return withTenant(knex, scope, async (ctx) => {                                // ① one transaction, tenant set
+    const report = await repo.findById(ctx, reportId);                           //   ctx = { trx, tenantId, actor, requestId }
     const access = can(actor, 'edit', report);                                   // ② domain: see / act
     if (!access.visible) throw new NotFoundError();
     if (!access.allowed) throw new ForbiddenError();
     const plan = planTransition(report, 'edit', actor);                          // ③ domain: status, then version
     assertVersion(report, input.version);
     const reason = plan.reasonRequired ? normalizeReason(input.reason) : null;
-    const definition = await templatesRepo.getDefinition(trx, actor.tenantId, report.templateVersionId);
+    const definition = await templatesRepo.getDefinition(ctx, report.templateVersionId);
     const result = validateAnswers(definition, input.answers, plan.validationMode);
     if (!result.ok) throw new ValidationError(result.errors);
     const changes = diffAnswers(report.answers, result.value);
     if (isEmpty(changes)) return { changed: false, report };                     // nothing written (EC-REP-4)
 
-    const updated = await repo.updateAnswers(trx, actor.tenantId, reportId, input.version, result.value);
+    const updated = await repo.updateAnswers(ctx, reportId, input.version, result.value);
     if (!updated) throw new ConflictError('VERSION_CONFLICT', { currentVersion: report.version });
-    await recordAudit(trx, {                                                      // ④ audit, same transaction
-      tenantId: actor.tenantId, actorId: actor.id, entityType: 'report', entityId: reportId,
-      action: plan.auditAction, changes, reason, requestId: actor.requestId,
-    });
+    await recordAudit(ctx, {                                                      // ④ audit, same transaction
+      entityType: 'report', entityId: reportId, action: plan.auditAction, changes, reason,
+    });                                                                           //   tenant, actor, requestId come from ctx
     return { changed: true, report: updated };
   });                                                                             // ⑤ commit, or roll back on any throw
 }
@@ -214,7 +215,7 @@ export function saveAnswers({ knex }, actor, reportId, input) {
 | **Setting the tenant (RLS)** | `withTenant`, using `SET LOCAL` | The setting disappears at commit or rollback, so it can't leak through the connection pool (DATA_MODEL.md §3) |
 | **Business rules** | Calls into `packages/domain` | One definition, shared with the browser and unit-tested without a database |
 | **Concurrency guards** | Repository `UPDATE … WHERE version = … AND status = …`; 0 rows means a typed conflict | Conditions in one statement can't race (DATA_MODEL.md §8) |
-| **The audit entry** | `recordAudit(trx, …)`, called explicitly by the service, inside the transaction | The service knows the actor, the reason and the old and new values, and the entry commits or rolls back with the change (EC-AUD-1). It isn't hidden in middleware or ORM hooks, so every audited use case visibly records it, and each one has a test asserting its entry. |
+| **The audit entry** | `recordAudit(ctx, …)`, called explicitly by the service, inside the transaction | The service knows the actor, the reason and the old and new values, and the entry commits or rolls back with the change (EC-AUD-1). It isn't hidden in middleware or ORM hooks, so every audited use case visibly records it, and each one has a test asserting its entry. |
 
 **Two exceptions** run outside `withTenant`, and both are deliberate:
 - `auth.login` step 1 reads `tenants` by organisation code (DATA_MODEL.md §4).
@@ -232,15 +233,13 @@ apps/worker/src/
 ├── config.js                    Environment variables parsed with Zod
 └── handlers/
     ├── importProcess.js         'import.process'           processes one import, chunk by chunk
-    ├── importSweep.js           'import.sweep'             every minute: re-enqueue imports stuck in queued
-    └── auditPartitions.js       'audit.ensure-partitions'  daily: SELECT audit_ensure_partitions(3)
+    └── importSweep.js           'import.sweep'             every minute: re-enqueue imports stuck in queued
 ```
 
 | Job | Payload | Triggered by | Retries |
 |---|---|---|---|
 | `import.process` | `{ tenantId, importId }`, with `singletonKey = importId` | `POST /api/imports`, and the sweep | 3, with exponential backoff |
 | `import.sweep` | none | pg-boss schedule, `* * * * *` (every minute) | none; the next run picks it up |
-| `audit.ensure-partitions` | none | pg-boss schedule, daily | 3 |
 
 **`import.process`, step by step.** Each numbered step is a service call; the handler only coordinates them.
 
@@ -379,7 +378,7 @@ packages/db/
 │   ├── 20261212090100_tenants_users_sessions.js
 │   ├── 20261212090200_templates.js
 │   ├── 20261212090300_imports_and_reports.js       imports, import_files, reports, import_row_results
-│   ├── 20261212090400_audit_log.js                 partitioned table, partition function, first partitions
+│   ├── 20261212090400_audit_log.js                 append-only table, two indexes, triggers (not partitioned)
 │   └── 20261212090500_rls_and_grants.js            policies, FORCE RLS, grants to inspecthub_app
 ├── src/
 │   ├── setup.js                                   npm run db:setup: migrate:latest → pg-boss schema and queues → grants → seed
@@ -411,7 +410,7 @@ packages/db/
 | Template keys | snake_case, `^[a-z][a-z0-9_]*$` | `roof_condition` |
 | Audit actions | `entity.past_tense` in snake_case | `report.sent_back` |
 | Error codes | UPPER_SNAKE | `VERSION_CONFLICT` |
-| Job names | `entity.verb`, in kebab-case | `import.process`, `audit.ensure-partitions` |
+| Job names | `entity.verb`, in kebab-case | `import.process`, `import.sweep` |
 | Environment variables | UPPER_SNAKE | `DATABASE_URL_APP`, `DATABASE_URL_OWNER`, `SESSION_SECRET` |
 | Migrations | Knex timestamp prefix + what they do | `20261212090300_imports_and_reports.js` |
 | Commits | Conventional Commits | `feat(reports): save answers with version check` |

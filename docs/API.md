@@ -430,7 +430,7 @@ The SPA polls this endpoint every 15 seconds, and whenever the window regains fo
 
   | Parameter | Meaning |
   |---|---|
-  | `from`, `to` | `YYYY-MM-DD`, inclusive. If left out: the last 30 days. At most 366 days apart, so a query only touches a bounded number of monthly partitions. |
+  | `from`, `to` | `YYYY-MM-DD`, inclusive. If left out: the last 30 days. At most 366 days apart, so every query is a bounded range scan on the audit index. |
   | `entityType` | `user` \| `template` \| `report` \| `import` |
   | `entityId` | UUID |
   | `action` | One of the actions in RULES.md §6 |

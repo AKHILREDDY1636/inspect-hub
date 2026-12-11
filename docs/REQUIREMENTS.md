@@ -30,7 +30,8 @@ Everything above the **Assumptions** section comes from the brief. The Assumptio
 - **A-13 / FR-REV-2:** the list has one fixed sort, newest submitted first, with the ID as a tie-breaker. All the filters are kept.
 - **A-11:** the field-value filter is equality only, on one field of one chosen template.
 - **A-17 / EC-BLK-9:** there's no shortcut for a whole file seen before. A second upload of the same file runs as a normal import, creates nothing, and reports every row as "already imported". The unique `reference` per tenant and template is still what guarantees no duplicates.
-- **EC-TEN-4:** fail-closed is enforced in code. Every data-access function requires a tenant ID, and composite foreign keys back that up in the database. There is no Postgres row-level security (RLS); see Out.
+- **NFR-SEC-2 / EC-TEN-4:** tenant isolation is enforced in the database by Postgres **row-level security (RLS)**, forced on every table holding tenant data, so a query that forgets its tenant condition still sees only the current tenant. Missing tenant context fails closed: no rows. Data-access functions also require a tenant ID, and composite foreign keys block cross-tenant references (DATA_MODEL.md §3).
+- **A-27 / NFR-PERF-11:** the audit log is one plain table with two indexes, not partitioned by month (see Out). It keeps the same append-only protections.
 - **EC-BLK-6:** malformed rows are handled the way the CSV library reports them: a row-level error where the library recovers, otherwise the file is rejected with the line number.
 
 ### Out (and why)
@@ -41,8 +42,7 @@ Everything above the **Assumptions** section comes from the brief. The Assumptio
 | Range filters on number and date fields (part of A-11) | The minimum asks for one field-value filter; equality covers it. |
 | Full-text search (A-12) | Not in the minimum; the filters cover "search". |
 | Skipping a whole file seen before (part of A-17) | Unique row references already prevent duplicates; this would only be a speed-up. |
-| Postgres row-level security | Extra moving parts (database roles, a setting per transaction, the worker path). Enforcement in the data layer, composite foreign keys and isolation tests cover the MVP. Described in DESIGN.md as the next step. |
-| Partitioning the audit table by month (A-27) | Only matters at millions of rows. Described in DESIGN.md; a plain table with the right indexes for the MVP. |
+| Partitioning the audit table by month (A-27) | Time. The two audit indexes keep queries fast at the target size; partitioning mainly makes retention cheap, and nothing reaches 3 years in an assessment. Designed in DATA_MODEL.md §5.7 as the next step, and described in DESIGN.md. |
 | An API for templates, and a template builder UI | The brief allows a script, and the seed script exercises the same validation and versioning code. |
 | OPT-2: live updates and notifications | Refetching on window focus and polling the queue are enough to reflect other users' changes. |
 | OPT-3: dashboard and CSV export | Not in the minimum. |
@@ -263,7 +263,7 @@ These answer questions the brief leaves open. They are **not** from the brief. T
 ### Audit and concurrency
 
 - [ ] **A-26** *What gets audited.* Only changes; reads and logins aren't audited. Anyone who can see a report can see its history. *Risk if wrong:* low; auditing logins is a next step. (FR-AUD-1, FR-AUD-6)
-- [ ] **A-27** *Retention.* Nothing is deleted after 3 years. The audit table is partitioned by month so old months can be archived later. *Risk if wrong:* low. (NFR-PERF-7)
+- [ ] **A-27** *Retention.* Nothing is deleted after 3 years. In the MVP the audit log is one plain table; partitioning it by month, so old months can be archived cheaply, is the documented next step (DATA_MODEL.md §5.7). *Risk if wrong:* low. (NFR-PERF-7)
 - [ ] **A-28** *Concurrent saves.* Optimistic locking: the second save is rejected with a conflict error, and the UI offers to reload; changes are never merged. *Risk if wrong:* the user has to re-enter their changes. (NFR-INT-1, OPT-1)
 
 ---
