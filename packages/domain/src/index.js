@@ -16,3 +16,4 @@ export { isIsoDate } from './dates.js';
 export { listFields, validateDefinition } from './templateDefinition.js';
 export { validateAnswers } from './validation/validateAnswers.js';
 export { checkCsvHeader, coerceRow, coerceValue } from './validation/csv.js';
+export { diffAnswers } from './auditDiff.js';
