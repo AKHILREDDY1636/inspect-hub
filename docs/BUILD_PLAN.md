@@ -47,10 +47,9 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
 **Tasks**
 - npm workspaces: `apps/api`, `apps/worker`, `apps/web`, `packages/domain`, `packages/core`, `packages/db`. ES modules; `"engines": { "node": ">=24" }`.
 - `eslint.config.js` with the import-boundary rules (STRUCTURE.md §1.1), plus Prettier.
-- `vitest.workspace.js` covering the packages and apps.
+- `vitest.config.js` with one entry in `test.projects` per workspace that has tests (Vitest 5 has no separate workspace file).
 - `docker/postgres/init/01-roles.sh` creates `inspecthub_owner` and `inspecthub_app`, the database and the `pgboss` schema (DATA_MODEL.md §2).
-- `docker-compose.yml` with `db` and `db-test` (Postgres 17). `api` and `worker` are stubs for now.
-- `Dockerfile` that builds one image, with a separate start command for each app.
+- `docker-compose.yml` with `db` and `db-test` (Postgres 17). Host ports come from `DB_PORT` and `DB_TEST_PORT`, so they can be moved if they clash with other local services. The `Dockerfile` and the `api` service are added in Phase 4, and the `worker` service in Phase 6, when there's something to run.
 - `.env.example`: `DATABASE_URL_OWNER`, `DATABASE_URL_APP`, `SESSION_SECRET`, `PORT`. `.env` is already gitignored.
 - `.github/workflows/ci.yml`: install, lint, test, with a Postgres service container.
 
@@ -163,7 +162,7 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
 - **Seeds:**
   - `01_tenants_and_users`: two tenants, each with an admin, an inspector and a reviewer;
   - `02_templates`: the 60-field template v1, then v2, created through the services so they're audited.
-- `api` service in Docker Compose: runs migrations as the owner, then starts as the app role.
+- `Dockerfile` (one image, with a start command for each app) and the `api` service in Docker Compose: runs migrations as the owner, then starts as the app role.
 
 **Tests** (`apps/api/test/`, Supertest against `db-test`)
 - **Sign-in:**
