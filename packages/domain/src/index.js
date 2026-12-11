@@ -20,6 +20,7 @@ export {
   validateNewUser,
 } from './userRules.js';
 export { isIsoDate, startOfNextDay } from './dates.js';
+export { AUDIT_WINDOW, resolveAuditWindow } from './auditFilters.js';
 export { QUEUE_VIEWS, planFieldFilter, planQueue, queueView } from './queueFilters.js';
 export {
   assertValidDefinition,

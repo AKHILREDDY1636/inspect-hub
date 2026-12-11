@@ -4,6 +4,7 @@ import { loadUser } from '../middleware/loadUser.js';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { requireCsrfHeader } from '../middleware/requireCsrfHeader.js';
 import { sessionMiddleware } from '../middleware/session.js';
+import { auditRoutes } from './audit.routes.js';
 import { authRoutes } from './auth.routes.js';
 import { healthRoutes } from './health.routes.js';
 import { reportsRoutes } from './reports.routes.js';
@@ -37,6 +38,7 @@ export function apiRoutes(deps) {
   router.use('/templates', requireAuth, templatesRoutes(deps));
   router.use('/reports', requireAuth, reportsRoutes(deps));
   router.use('/review-queue', requireAuth, reviewQueueRoutes(deps));
+  router.use('/audit', requireAuth, auditRoutes(deps));
   router.use(notFound);
   return router;
 }

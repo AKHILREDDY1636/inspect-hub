@@ -1,4 +1,5 @@
 import {
+  AUDIT_ACTIONS,
   ERROR_CODES,
   KEY_PATTERN,
   NotFoundError,
@@ -69,6 +70,15 @@ export const reviewQueueQuery = listPage.extend({
   submittedTo: isoDateShape.optional(),
   field: z.string().regex(KEY_PATTERN, 'Must be a field key such as roof_condition.').optional(),
   value: z.string().optional(),
+});
+
+export const auditQuery = listPage.extend({
+  from: isoDateShape.optional(),
+  to: isoDateShape.optional(),
+  entityType: z.enum(['user', 'template', 'report', 'import']).optional(),
+  entityId: z.uuid().optional(),
+  action: z.enum(AUDIT_ACTIONS).optional(),
+  actorId: z.uuid().optional(),
 });
 
 // The field-level code for a Zod issue, from the codes in docs/RULES.md §7.

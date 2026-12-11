@@ -443,7 +443,7 @@ The SPA polls this endpoint every 15 seconds, and whenever the window regains fo
   | `entityId` | UUID |
   | `action` | One of the actions in RULES.md §6 |
   | `actorId` | UUID |
-  | `cursor`, `limit` | Keyset paging on `createdAt DESC, id DESC` |
+  | `cursor`, `limit` | Keyset paging, newest first: `createdAt DESC`, then insertion order (`audit_log.seq`), so entries written in one transaction keep their order across pages |
 
 - **Response:** `200 { "items": [AuditEntry], "nextCursor" }`.
 - **Errors:** `403 FORBIDDEN`; `422 INVALID_FILTER`, for example a range longer than 366 days; `422 INVALID_CURSOR`.
