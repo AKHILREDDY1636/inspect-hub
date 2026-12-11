@@ -2,11 +2,16 @@
 # Phase 6 (docs/BUILD_PLAN.md). Passwords come from .env (copy .env.example).
 x-postgres: &postgres
   image: postgres:17
+  # Checks over TCP on purpose. On first start, the image runs docker/postgres/init against a
+  # temporary server that listens only on its Unix socket, so a socket check could report healthy
+  # before 01-roles.sh has created the roles. The real server listens on TCP only once init is done.
   healthcheck:
-    test: ['CMD-SHELL', 'pg_isready -U postgres -d $${INSPECTHUB_DB}']
-    interval: 2s
+    test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -p 5432 -U postgres -d $${INSPECTHUB_DB}']
+    start_period: 30s
+    start_interval: 1s
+    interval: 5s
     timeout: 3s
-    retries: 30
+    retries: 10
 
 x-postgres-env: &postgres-env
   POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
