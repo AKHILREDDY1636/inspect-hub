@@ -1,7 +1,6 @@
 import {
   ERROR_CODES,
   ForbiddenError,
-  NotFoundError,
   ValidationError,
   assertVersion,
   can,
@@ -14,22 +13,10 @@ import { recordAudit } from '../../audit/record.js';
 import * as auditRepo from '../../audit/repo.js';
 import { withTenant } from '../../db/withTenant.js';
 import * as templatesRepo from '../templates/repo.js';
+import { loadReportFor } from './access.js';
 import * as repo from './repo.js';
 
 const scopeOf = (actor) => ({ tenantId: actor.tenantId, actor, requestId: actor.requestId });
-
-/**
- * Loads a report and applies the first checks of every use case, in the order of docs/RULES.md
- * §2: a report the actor can't see is NOT_FOUND (404), one they can see but may not act on is
- * FORBIDDEN (403).
- */
-async function loadFor(ctx, actor, reportId, permission) {
-  const report = await repo.findById(ctx, reportId);
-  const access = report ? can(actor, permission, report) : { visible: false };
-  if (!access.visible) throw new NotFoundError();
-  if (!access.allowed) throw new ForbiddenError();
-  return report;
-}
 
 /**
  * A conditional write matched no row, so another request committed first. Re-reads the report
@@ -80,7 +67,9 @@ export async function create({ knex }, actor, { templateId }) {
 
 /** One report, with its answers, for anyone who can see it (EC-TEN-6, EC-TEN-7). */
 export async function get({ knex }, actor, reportId) {
-  return withTenant(knex, scopeOf(actor), (ctx) => loadFor(ctx, actor, reportId, 'report.view'));
+  return withTenant(knex, scopeOf(actor), (ctx) =>
+    loadReportFor(ctx, actor, reportId, 'report.view'),
+  );
 }
 
 /**
@@ -107,7 +96,7 @@ export async function listMine({ knex }, actor, { status, after, limit }) {
  */
 export async function saveAnswers({ knex }, actor, reportId, input) {
   return withTenant(knex, scopeOf(actor), async (ctx) => {
-    const report = await loadFor(ctx, actor, reportId, 'report.edit');
+    const report = await loadReportFor(ctx, actor, reportId, 'report.edit');
     const transition = planTransition(report, 'edit');
     assertVersion(report, input.version);
     const reason = normalizeReason(input.reason, transition.reason);
@@ -138,7 +127,7 @@ export async function saveAnswers({ knex }, actor, reportId, input) {
  */
 export async function submit({ knex }, actor, reportId, { version }) {
   return withTenant(knex, scopeOf(actor), async (ctx) => {
-    const report = await loadFor(ctx, actor, reportId, 'report.submit');
+    const report = await loadReportFor(ctx, actor, reportId, 'report.submit');
     const transition = planTransition(report, 'submit');
     assertVersion(report, version);
     const definition = await templatesRepo.getDefinition(ctx, report.templateVersionId);
@@ -164,7 +153,7 @@ export async function submit({ knex }, actor, reportId, { version }) {
  */
 export async function sendBack({ knex }, actor, reportId, { reason: rawReason }) {
   return withTenant(knex, scopeOf(actor), async (ctx) => {
-    const report = await loadFor(ctx, actor, reportId, 'report.sendBack');
+    const report = await loadReportFor(ctx, actor, reportId, 'report.sendBack');
     const transition = planTransition(report, 'sendBack');
     const reason = normalizeReason(rawReason, transition.reason);
 
@@ -188,7 +177,7 @@ export async function sendBack({ knex }, actor, reportId, { reason: rawReason })
 /** A report's audit history, newest first, for anyone who can see the report (A-26). */
 export async function history({ knex }, actor, reportId) {
   return withTenant(knex, scopeOf(actor), async (ctx) => {
-    const report = await loadFor(ctx, actor, reportId, 'report.history');
+    const report = await loadReportFor(ctx, actor, reportId, 'report.history');
     return auditRepo.reportHistory(ctx, reportId, report.createdAt);
   });
 }

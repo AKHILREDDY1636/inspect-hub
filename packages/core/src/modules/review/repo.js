@@ -52,3 +52,36 @@ export function queue(ctx, plan, limit, fieldGroups = []) {
     .limit(limit + 1)
     .select(SUMMARY_COLUMNS);
 }
+
+// The assignment writes (docs/DATA_MODEL.md §8.3). Each condition repeats what the service checked,
+// so of two concurrent requests exactly one matches the row; the other gets 0 and a typed 409.
+
+/** T6/T7: submitted and unassigned → in_review with this assignee. → true if written */
+export async function assign(ctx, id, assigneeId) {
+  assertTenant(ctx);
+  const count = await ctx
+    .trx('reports')
+    .where({ tenantId: ctx.tenantId, id, status: 'submitted' })
+    .whereNull('assigneeId')
+    .update({
+      status: 'in_review',
+      assigneeId,
+      version: ctx.trx.raw('version + 1'),
+      updatedAt: ctx.trx.fn.now(),
+    });
+  return count === 1;
+}
+
+/** T8: in_review with `fromId` → in_review with `toId`. → true if written */
+export async function reassign(ctx, id, fromId, toId) {
+  assertTenant(ctx);
+  const count = await ctx
+    .trx('reports')
+    .where({ tenantId: ctx.tenantId, id, status: 'in_review', assigneeId: fromId })
+    .update({
+      assigneeId: toId,
+      version: ctx.trx.raw('version + 1'),
+      updatedAt: ctx.trx.fn.now(),
+    });
+  return count === 1;
+}

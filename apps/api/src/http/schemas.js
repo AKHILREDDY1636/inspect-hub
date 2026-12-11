@@ -42,6 +42,9 @@ export const submitReport = z.object({ version: z.int().positive() });
 
 export const sendBack = z.object({ reason: z.string().nullable().optional() });
 
+// A reviewer sends {} (themselves); an admin names the reviewer. Who may send what is domain's.
+export const assign = z.object({ assigneeId: z.uuid().optional() });
+
 export const listPage = z.object({
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),

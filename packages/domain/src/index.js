@@ -11,6 +11,7 @@ export {
 } from './statusMachine.js';
 export { normalizeReason } from './reason.js';
 export { availableActions } from './reportActions.js';
+export { invalidAssignee, resolveAssignee } from './assignment.js';
 export {
   normalizeEmail,
   normalizeOrganisationCode,

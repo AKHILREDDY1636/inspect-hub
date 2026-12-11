@@ -1,4 +1,4 @@
-import { reports } from '@inspecthub/core';
+import { reports, review } from '@inspecthub/core';
 import { Router } from 'express';
 import { CURSOR_KINDS, decodeCursor, encodeCursor } from '../http/cursor.js';
 import { toAuditEntryDto, toReportDto, toReportSummaryDto } from '../http/presenters.js';
@@ -46,6 +46,13 @@ export function reportsRoutes(deps) {
     const id = schemas.parseId(req.params.id);
     const { version } = schemas.parseInput(schemas.submitReport, req.body);
     const report = await reports.submit(deps, req.actor, id, { version });
+    res.json(toReportDto(report, req.actor));
+  });
+
+  router.post('/:id/assign', async (req, res) => {
+    const id = schemas.parseId(req.params.id);
+    const { assigneeId } = schemas.parseInput(schemas.assign, req.body);
+    const report = await review.assign(deps, req.actor, id, { assigneeId });
     res.json(toReportDto(report, req.actor));
   });
 

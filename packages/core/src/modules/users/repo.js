@@ -71,3 +71,12 @@ export function deleteSessions(ctx, userId) {
   assertTenant(ctx);
   return ctx.trx('session').whereRaw("sess->>'userId' = ?", [userId]).delete();
 }
+
+/** The user, if they are an active reviewer in the tenant: the only valid assignee (EC-REV-4). */
+export function findActiveReviewer(ctx, id) {
+  assertTenant(ctx);
+  return ctx
+    .trx('users')
+    .where({ tenantId: ctx.tenantId, id, role: 'reviewer', active: true })
+    .first('id');
+}
