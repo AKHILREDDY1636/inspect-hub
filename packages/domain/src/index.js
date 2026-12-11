@@ -1,2 +1,4 @@
-// Public API of @inspecthub/domain. Business rules are added in Phase 3 (docs/BUILD_PLAN.md).
-export {};
+// Public API of @inspecthub/domain: the business rules shared by the web app, the API and the worker.
+export * from './constants.js';
+export * from './errors.js';
+export { can, reportListScope } from './permissions.js';
