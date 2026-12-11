@@ -272,6 +272,7 @@ apps/web/src/
 ├── routes.jsx                   Routes; a RequireRole wrapper for each role's area
 ├── api/
 │   ├── client.js                fetch wrapper (§5.2)
+│   ├── api.js                   the app's client and query client, wired to sign-in and 403 handling
 │   ├── queryClient.js           TanStack Query defaults (§5.4)
 │   └── queryKeys.js             Every query key, from one factory
 ├── hooks/                       One file per resource: queries and mutations
@@ -461,7 +462,7 @@ packages/db/
 | Command | Runs |
 |---|---|
 | `npm test` | Everything (Vitest workspace) |
-| `npm run test:unit` | Only `packages/domain`; no database needed |
+| `npm run test:unit` | `packages/domain` and the web app's plain modules; no database needed |
 | `npm run lint` | ESLint, including the import boundaries |
 
 CI (GitHub Actions) runs `npm run lint` and `npm test` against a Postgres service container on every push.

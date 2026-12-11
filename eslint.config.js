@@ -1,6 +1,7 @@
 import js from '@eslint/js';
 import prettier from 'eslint-config-prettier';
 import globals from 'globals';
+import reactHooks from 'eslint-plugin-react-hooks';
 
 // Import boundaries (docs/STRUCTURE.md §1.1):
 //   web → domain;  api | worker | db seeds → core → domain;  nothing imports apps/*.
@@ -27,8 +28,13 @@ export default [
     },
   },
   {
-    files: ['apps/web/**'],
-    languageOptions: { globals: { ...globals.browser } },
+    // The SPA: browser globals, JSX, and the rules of hooks.
+    files: ['apps/web/**/*.{js,jsx}'],
+    ...reactHooks.configs.flat.recommended,
+    languageOptions: {
+      globals: { ...globals.browser },
+      parserOptions: { ecmaFeatures: { jsx: true } },
+    },
   },
   {
     files: ['packages/domain/**'],

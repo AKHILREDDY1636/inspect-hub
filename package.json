@@ -14,7 +14,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "test:unit": "vitest run --project domain",
+    "test:unit": "vitest run --project domain --project web",
     "db:migrate": "npm run migrate -w @inspecthub/db",
     "db:setup": "npm run setup -w @inspecthub/db"
   },
@@ -22,6 +22,7 @@
     "@eslint/js": "^10.0.1",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
     "prettier": "^3.10.2",
     "supertest": "^7.3.2",
