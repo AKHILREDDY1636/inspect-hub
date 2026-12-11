@@ -170,9 +170,9 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
   3. grant `inspecthub_app` `USAGE` on `pgboss`, `SELECT, INSERT, UPDATE, DELETE` on its tables, `USAGE, SELECT` on its sequences and `EXECUTE` on its functions, plus `ALTER DEFAULT PRIVILEGES` so tables pg-boss adds in a later upgrade are covered too;
   4. the seed.
 
-  Also remove `CREATE SCHEMA pgboss` from `docker/postgres/init/01-roles.sh`: the schema is now created and owned by the owner role (DATA_MODEL.md §2).
+  The schema is now created and owned by the owner role, so `01-roles.sh` must stop creating it (checklist below).
 - **pg-boss in the API** starts with `migrate: false` and only enqueues. The app role has no DDL rights, and pg-boss's own `CREATE SCHEMA IF NOT EXISTS` fails for it.
-  - *To check against the installed pg-boss version:* the exact option name, and whether anything besides creating a queue needs DDL at runtime.
+  - The option name and runtime DDL are confirmed against the installed version (checklist below).
 - **Docker:**
   - a `Dockerfile` with one image for every app;
   - Compose tags it `inspecthub:local` and builds it once, through the `migrate` service; `api` (and `worker` in Phase 6) reuse the image with `pull_policy: never`;
@@ -216,6 +216,11 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
   - running `db:setup` twice leaves the same row counts and audit entries;
   - a failure injected partway through the seed leaves no demo data;
   - as the app role, `CREATE TABLE pgboss.x` and `CREATE SCHEMA` both fail, while sending and fetching a job works.
+
+**Checklist** (each item must be ticked before Phase 4 is done)
+- [ ] Remove `CREATE SCHEMA pgboss AUTHORIZATION inspecthub_app` from `docker/postgres/init/01-roles.sh`, so `db:setup` creates the schema as the owner (DATA_MODEL.md §2).
+- [ ] Confirm the name of pg-boss's option for skipping its migrations (`migrate: false` in the docs) against the **installed** pg-boss version, and whether anything besides creating a queue needs DDL at runtime. Update DATA_MODEL.md §2 and this plan if either differs.
+- [ ] Confirm that `cp .env.example .env && docker compose up --build`, from a fresh clone with no `inspecthub:local` image present, builds the image once and **doesn't try to pull it** for `api` (`pull_policy: never`). Check the Compose output for a pull attempt or a "pull access denied" error.
 
 **Done when**
 - From a fresh clone with empty volumes, `cp .env.example .env && docker compose up --build`: `migrate` exits with code 0, then `api` starts, with seeded data.
