@@ -6,8 +6,8 @@ import { testAppUrl, testOwnerUrl } from '../../../test/env.js';
 import { DEMO_TENANTS, seed } from '../src/seed.js';
 import { setup } from '../src/setup.js';
 
-// The only test file that seeds the demo tenants. Its tests run in order: the injected failure
-// first, while db-test (reset for every run) has no demo data yet.
+// The only test file that seeds the demo tenants. Its tests run in order on db-test (reset for every
+// run): a failure in each step first, then the runs that finish the seed.
 
 let owner;
 
@@ -42,7 +42,17 @@ async function demoCounts() {
 }
 
 describe('the demo seed', () => {
-  it('leaves no demo data when it fails partway through', async () => {
+  // Audit for a tenant: 3 user.added, template created and versioned, then per report: created
+  // and edited, plus submitted (6 reports), assigned (3) and approved or rejected (2).
+  const FULL = {
+    users: 3,
+    templates: 1,
+    templateVersions: 2,
+    auditLog: 5 + 14 + 6 + 3 + 2,
+    reportsByStatus: { draft: 1, submitted: 3, in_review: 1, approved: 1, rejected: 1 },
+  };
+
+  it('leaves no demo data when step 1 (tenants, users, template) fails partway', async () => {
     const failure = new Error('injected after the first tenant');
     await expect(
       seed(owner, {
@@ -54,24 +64,51 @@ describe('the demo seed', () => {
     expect(await demoCounts()).toEqual({});
   });
 
-  it('creates both tenants with users, the template at v1 and v2, and reports in every status, each audited', async () => {
+  it('keeps the reports made so far when step 2 fails partway (recreate the database to reseed)', async () => {
+    let made = 0;
+    const failure = new Error('injected after the third report');
+    await expect(
+      seed(owner, {
+        afterReport: () => {
+          made += 1;
+          if (made === 3) throw failure;
+        },
+      }),
+    ).rejects.toBe(failure);
+    const counts = await demoCounts();
+    // The first three demo reports: a draft and two submitted, each complete and audited.
+    expect(counts.acme).toEqual({
+      ...FULL,
+      auditLog: 5 + 2 + 3 + 3,
+      reportsByStatus: { draft: 1, submitted: 2 },
+    });
+    expect(counts.globex).toEqual({ ...FULL, auditLog: 5, reportsByStatus: {} });
+  });
+
+  it('seeds reports only for a tenant that has none', async () => {
     expect(await seed(owner)).toEqual({ seeded: true });
-    // Audit: 3 user.added, template created and versioned, then per report: created and edited,
-    // plus submitted (6 reports), assigned (3) and approved or rejected (2): 5 + 14 + 6 + 3 + 2.
-    const expected = {
-      users: 3,
-      templates: 1,
-      templateVersions: 2,
-      auditLog: 30,
-      reportsByStatus: { draft: 1, submitted: 3, in_review: 1, approved: 1, rejected: 1 },
-    };
-    expect(await demoCounts()).toEqual({ acme: expected, globex: expected });
+    const counts = await demoCounts();
+    expect(counts.globex).toEqual(FULL);
+    expect(counts.acme.reportsByStatus).toEqual({ draft: 1, submitted: 2 });
   });
 
   it('changes nothing when run again', async () => {
     const before = await demoCounts();
     expect(await seed(owner)).toEqual({ seeded: false });
     expect(await demoCounts()).toEqual(before);
+  });
+
+  it('gives every demo report its own timestamps', async () => {
+    const tenant = await owner('tenants').where({ code: 'globex' }).first('id');
+    const times = await withTenant(owner, { tenantId: tenant.id }, ({ trx }) =>
+      trx('reports').select('createdAt', 'submittedAt'),
+    );
+    const created = times.map((row) => row.createdAt.toISOString());
+    expect(new Set(created).size).toBe(created.length);
+    const submitted = times
+      .filter((row) => row.submittedAt)
+      .map((row) => row.submittedAt.toISOString());
+    expect(new Set(submitted).size).toBe(submitted.length);
   });
 });
 

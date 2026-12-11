@@ -394,9 +394,12 @@ packages/db/
 ├── src/
 │   ├── setup.js                                   npm run db:setup: migrate:latest → pg-boss schema and queues → grants → seed
 │   ├── pgboss.js                                  Starts pg-boss as the owner, creates the queues, grants inspecthub_app
-│   └── seed.js                                    One transaction, advisory lock, no-op if the demo tenants exist:
-│                                                  2 tenants × (admin, inspector, reviewer); the 60-field template v1 and v2;
-│                                                  a handful of reports in each status. Passwords in README.md.
+│   └── seed.js                                    Under an advisory lock, in two steps. 1: one transaction, no-op if the demo
+│                                                  tenants exist: 2 tenants × (admin, inspector, reviewer); the 60-field
+│                                                  template v1 and v2. 2: seven reports per tenant in every status, each in
+│                                                  transactions of its own (distinct timestamps), only for a tenant with no
+│                                                  reports. A failure in step 2 needs docker compose down -v to reseed.
+│                                                  Passwords in README.md.
 └── scripts/
     └── generate-scale-data.sql                    About 1M reports and 5M audit rows, for EXPLAIN only; never in seeds
 ```

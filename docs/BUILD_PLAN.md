@@ -260,7 +260,7 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
 - **Review services and routes:** `assign` (reviewer self-assign; admin assign and reassign) and `decide`, as conditional updates (DATA_MODEL.md §8.3).
 - **Audit order:** a migration adding `audit_log.seq` (`GENERATED ALWAYS AS IDENTITY`), with history and the tenant log ordered by `(created_at, seq)` and the log's index on `(tenant_id, created_at DESC, seq DESC)` (DATA_MODEL.md §5.7). Brought forward from Phase 6, where an import writes two entries per report in one transaction, so the audit cursor is right from the start.
 - **`GET /api/audit`:** filters, a required time window of at most 366 days, keyset paging on `(created_at, seq)`.
-- **Extend the seed** with a handful of reports in every status, in both tenants, through the services. It stays one transaction and idempotent.
+- **Extend the seed** with a handful of reports in every status, in both tenants, through the services. It stays one transaction and idempotent. *Changed in Phase 7: the reports are now created in transactions of their own, so each gets its own timestamps; see Phase 7.*
 
 **Tests**
 - **Two reviewers self-assign at once** (`Promise.all` on separate connections): exactly one gets `200`, the other `409 ALREADY_ASSIGNED`, and there's one audit entry (EC-REV-1). The same race between an admin and a reviewer (EC-REV-2).
@@ -360,6 +360,7 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
 **Goal:** a plain, usable SPA for all three roles that shows how it talks to the backend: loading, errors, refreshing, stale data and conflicts.
 
 **Tasks** (STRUCTURE.md §5)
+- **The seed's demo reports get their own timestamps.** `now()` is the transaction's start time, so one seed transaction gave every report and audit entry the same time. The seed now runs in two steps under one advisory lock: the tenants, users and template in one transaction (a failure leaves no demo data), then each demo report through the services in transactions of its own, for any demo tenant without reports. A failure partway through the second step keeps the reports made so far, and a later run doesn't add the rest: recreate the local database with `docker compose down -v`.
 - **The app shell:** Vite + React + React Router; `api/client.js` (CSRF header, `ApiError`, handling `401` and `403`), `queryClient.js` defaults, `queryKeys.js`, and the hooks.
 - **The form:** `TemplateForm` with the five field inputs and `toAnswers`, running `validateAnswers` from `@inspecthub/domain` in the browser.
 - **Shared components:** `QueryState`, `ErrorMessage`, `EmptyState`, `StaleIndicator`, `ConflictDialog`, `ReasonDialog`, `StatusBadge`, `LoadMoreButton`.
