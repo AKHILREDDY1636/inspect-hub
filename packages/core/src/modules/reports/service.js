@@ -39,7 +39,7 @@ async function loadFor(ctx, actor, reportId, permission) {
 async function throwLostRace(ctx, reportId, action, clientVersion) {
   const current = await repo.findById(ctx, reportId);
   planTransition(current, action);
-  assertVersion(current, clientVersion);
+  if (clientVersion !== undefined) assertVersion(current, clientVersion);
   throw new Error(`Report ${reportId}: conditional ${action} matched no row, but nothing changed`);
 }
 
@@ -152,6 +152,34 @@ export async function submit({ knex }, actor, reportId, { version }) {
       entityId: reportId,
       action: transition.auditActions[0],
       changes: { status: { old: report.status, new: transition.to } },
+    });
+    return repo.findById(ctx, reportId);
+  });
+}
+
+/**
+ * The owning inspector or an admin sends a rejected report back to draft (T11, A-2), with an
+ * optional reason. Takes no version: the status condition protects it (docs/API.md §1).
+ * Audit: report.sent_back. → the report
+ */
+export async function sendBack({ knex }, actor, reportId, { reason: rawReason }) {
+  return withTenant(knex, scopeOf(actor), async (ctx) => {
+    const report = await loadFor(ctx, actor, reportId, 'report.sendBack');
+    const transition = planTransition(report, 'sendBack');
+    const reason = normalizeReason(rawReason, transition.reason);
+
+    if (!(await repo.markSentBack(ctx, reportId))) {
+      await throwLostRace(ctx, reportId, 'sendBack');
+    }
+    await recordAudit(ctx, {
+      entityType: 'report',
+      entityId: reportId,
+      action: transition.auditActions[0],
+      changes: {
+        status: { old: report.status, new: transition.to },
+        assignee_id: { old: report.assigneeId, new: null },
+      },
+      reason,
     });
     return repo.findById(ctx, reportId);
   });

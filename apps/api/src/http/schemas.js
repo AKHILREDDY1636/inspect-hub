@@ -33,6 +33,8 @@ export const saveAnswers = z.object({
 
 export const submitReport = z.object({ version: z.int().positive() });
 
+export const sendBack = z.object({ reason: z.string().nullable().optional() });
+
 export const listPage = z.object({
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),

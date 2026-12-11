@@ -47,6 +47,13 @@ export function reportsRoutes(deps) {
     res.json(toReportDto(report, req.actor));
   });
 
+  router.post('/:id/send-back', async (req, res) => {
+    const id = schemas.parseId(req.params.id);
+    const { reason } = schemas.parseInput(schemas.sendBack, req.body);
+    const report = await reports.sendBack(deps, req.actor, id, { reason });
+    res.json(toReportDto(report, req.actor));
+  });
+
   router.get('/:id/history', async (req, res) => {
     const entries = await reports.history(deps, req.actor, schemas.parseId(req.params.id));
     res.json({ items: entries.map(toAuditEntryDto) });

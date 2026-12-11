@@ -109,3 +109,19 @@ export async function markSubmitted(ctx, id, expectedVersion) {
     });
   return count === 1;
 }
+
+/** T11: rejected → draft, clearing the assignee and the decision time (A-3). → true if written */
+export async function markSentBack(ctx, id) {
+  assertTenant(ctx);
+  const count = await ctx
+    .trx('reports')
+    .where({ tenantId: ctx.tenantId, id, status: 'rejected' })
+    .update({
+      status: 'draft',
+      assigneeId: null,
+      decidedAt: null,
+      version: ctx.trx.raw('version + 1'),
+      updatedAt: ctx.trx.fn.now(),
+    });
+  return count === 1;
+}
