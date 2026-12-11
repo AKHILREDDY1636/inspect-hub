@@ -11,3 +11,4 @@ export {
 } from './statusMachine.js';
 export { normalizeReason } from './reason.js';
 export { availableActions } from './reportActions.js';
+export { planRemoval, planRoleChange } from './userRules.js';
