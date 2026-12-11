@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 
 // Tests use the db-test database (docker compose up -d db-test). URLs come from the repository's
 // .env locally, and from .env.example copied to .env in CI.
-const envFile = fileURLToPath(new URL('../../../.env', import.meta.url));
+const envFile = fileURLToPath(new URL('../.env', import.meta.url));
 try {
   process.loadEnvFile(envFile);
 } catch (error) {

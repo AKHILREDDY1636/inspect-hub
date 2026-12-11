@@ -3,6 +3,12 @@
 // the API's error handler maps each class to one.
 
 export const ERROR_CODES = Object.freeze({
+  MALFORMED_REQUEST: 'MALFORMED_REQUEST',
+  UNAUTHENTICATED: 'UNAUTHENTICATED',
+  INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
+  CSRF_CHECK_FAILED: 'CSRF_CHECK_FAILED',
+  PAYLOAD_TOO_LARGE: 'PAYLOAD_TOO_LARGE',
+  INTERNAL_ERROR: 'INTERNAL_ERROR',
   VALIDATION_FAILED: 'VALIDATION_FAILED',
   REASON_REQUIRED: 'REASON_REQUIRED',
   INVALID_REFERENCE: 'INVALID_REFERENCE',
@@ -40,10 +46,16 @@ export class ValidationError extends AppError {
   }
 }
 
+/** No signed-in user (UNAUTHENTICATED), or a sign-in that failed (INVALID_CREDENTIALS). */
+export class AuthenticationError extends AppError {}
+
+/** The request itself is unusable: not JSON (MALFORMED_REQUEST), too large (PAYLOAD_TOO_LARGE). */
+export class RequestError extends AppError {}
+
 /** The actor can see the record but may not do this. */
 export class ForbiddenError extends AppError {
-  constructor(message = 'You are not allowed to do this.') {
-    super(ERROR_CODES.FORBIDDEN, message);
+  constructor(message = 'You are not allowed to do this.', code = ERROR_CODES.FORBIDDEN) {
+    super(code, message);
   }
 }
 

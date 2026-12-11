@@ -8,7 +8,10 @@
     "migrate:rollback": "knex migrate:rollback --all --knexfile knexfile.js"
   },
   "dependencies": {
+    "@inspecthub/core": "^0.0.0",
+    "@inspecthub/domain": "^0.0.0",
     "knex": "^3.3.0",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "pg-boss": "^12.41.0"
   }
 }

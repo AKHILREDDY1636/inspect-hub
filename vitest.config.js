@@ -1,6 +1,11 @@
 import { defineConfig } from 'vitest/config';
 
-// One Vitest project per workspace that has tests. Later phases add api, worker and web.
+// One Vitest project per workspace that has tests. Later phases add worker and web.
+// The integration projects share the db-test database (docker compose up -d db-test). Each lists
+// the same global setup, which resets that database once per run (test/globalSetup.js); the unit
+// project has none, so `npm run test:unit` needs no database.
+const globalSetup = ['../../test/globalSetup.js'];
+
 export default defineConfig({
   test: {
     projects: [
@@ -12,12 +17,19 @@ export default defineConfig({
         },
       },
       {
-        // Integration tests against the db-test database (docker compose up -d db-test).
         test: {
           name: 'core',
           root: './packages/core',
           include: ['test/**/*.test.js'],
-          globalSetup: ['./test/globalSetup.js'],
+          globalSetup,
+        },
+      },
+      {
+        test: {
+          name: 'api',
+          root: './apps/api',
+          include: ['test/**/*.test.js'],
+          globalSetup,
         },
       },
     ],
