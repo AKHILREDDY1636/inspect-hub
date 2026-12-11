@@ -110,3 +110,13 @@ export async function getDefinition(ctx, templateVersionId) {
     .first('definition');
   return row.definition;
 }
+
+/** Every version of a template with its definition, for the field-value filter (EC-TPL-5). */
+export function listVersionDefinitions(ctx, templateId) {
+  assertTenant(ctx);
+  return ctx
+    .trx('templateVersions')
+    .where({ tenantId: ctx.tenantId, templateId })
+    .orderBy('version')
+    .select(['id', 'definition']);
+}

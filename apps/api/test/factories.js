@@ -105,13 +105,13 @@ export async function createDraft(agent, templateId) {
   return res.body;
 }
 
-/** A submitted report with complete answers, through the API. → the Report body */
-export async function createSubmitted(agent, templateId) {
+/** A submitted report through the API, with complete answers by default. → the Report body */
+export async function createSubmitted(agent, templateId, answers = completeAnswers()) {
   const draft = await createDraft(agent, templateId);
   const saved = await agent
     .put(`/api/reports/${draft.id}/answers`)
     .set(CSRF)
-    .send({ version: draft.version, answers: completeAnswers() });
+    .send({ version: draft.version, answers });
   const submitted = await agent
     .post(`/api/reports/${draft.id}/submit`)
     .set(CSRF)

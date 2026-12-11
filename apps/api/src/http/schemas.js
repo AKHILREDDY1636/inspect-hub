@@ -1,4 +1,11 @@
-import { ERROR_CODES, NotFoundError, ROLES, STATUSES, ValidationError } from '@inspecthub/domain';
+import {
+  ERROR_CODES,
+  KEY_PATTERN,
+  NotFoundError,
+  ROLES,
+  STATUSES,
+  ValidationError,
+} from '@inspecthub/domain';
 import { z } from 'zod';
 
 // Request shapes only (docs/STRUCTURE.md §3). Whether a value is allowed is packages/domain's
@@ -52,6 +59,8 @@ export const reviewQueueQuery = listPage.extend({
   assigneeId: z.union([z.literal('me'), z.uuid()]).optional(),
   submittedFrom: isoDateShape.optional(),
   submittedTo: isoDateShape.optional(),
+  field: z.string().regex(KEY_PATTERN, 'Must be a field key such as roof_condition.').optional(),
+  value: z.string().optional(),
 });
 
 // The field-level code for a Zod issue, from the codes in docs/RULES.md §7.

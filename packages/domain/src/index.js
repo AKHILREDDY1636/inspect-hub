@@ -19,7 +19,7 @@ export {
   validateNewUser,
 } from './userRules.js';
 export { isIsoDate, startOfNextDay } from './dates.js';
-export { QUEUE_VIEWS, planQueue, queueView } from './queueFilters.js';
+export { QUEUE_VIEWS, planFieldFilter, planQueue, queueView } from './queueFilters.js';
 export {
   assertValidDefinition,
   listFields,

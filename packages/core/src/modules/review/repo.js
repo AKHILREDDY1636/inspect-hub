@@ -12,8 +12,11 @@ const SORT = {
  * Each filter is added only when present. The reviewer's view keeps `status <> 'draft'` literally,
  * so the partial indexes R3 to R7 apply; the admin's view pages through R10.
  * @param plan from domain's planQueue
+ * @param fieldGroups from domain's planFieldFilter, when the field-value filter is used: each
+ *        group matches `template_version_id IN (…) AND answers @> json`, using GIN index R9. The
+ *        field key is inside the bound JSON, never in the SQL text.
  */
-export function queue(ctx, plan, limit) {
+export function queue(ctx, plan, limit, fieldGroups = []) {
   assertTenant(ctx);
   const sort = SORT[plan.view.sortKey];
   const query = reports(ctx);
@@ -24,6 +27,17 @@ export function queue(ctx, plan, limit) {
   if (plan.assigneeId) query.andWhere('r.assigneeId', plan.assigneeId);
   if (plan.submittedFrom) query.andWhere('r.submittedAt', '>=', plan.submittedFrom);
   if (plan.submittedBefore) query.andWhere('r.submittedAt', '<', plan.submittedBefore);
+  if (fieldGroups.length > 0) {
+    query.andWhere((groups) => {
+      for (const { versionIds, json } of fieldGroups) {
+        groups.orWhere((group) =>
+          group
+            .whereIn('r.templateVersionId', versionIds)
+            .andWhereRaw('r.answers @> ?::jsonb', [json]),
+        );
+      }
+    });
+  }
   if (plan.after) {
     query.andWhereRaw(`(${sort.sql}, r.id) < (?::timestamptz, ?::uuid)`, [
       plan.after.sortKey,
