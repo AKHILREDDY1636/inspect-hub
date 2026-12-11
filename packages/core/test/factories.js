@@ -56,6 +56,8 @@ export function createTenantData(app, tenantId) {
         createdBy: admin.id,
       })
       .returning('id');
+    const content = Buffer.from('reference\nR-1\n');
+    const sha256 = createHash('sha256').update(content).digest();
     const [csvImport] = await trx('imports')
       .insert({
         tenantId,
@@ -64,15 +66,15 @@ export function createTenantData(app, tenantId) {
         uploadedBy: inspector.id,
         fileName: 'reports.csv',
         totalRows: 1,
+        fileSha256: sha256,
       })
       .returning('id');
-    const content = Buffer.from('reference\nR-1\n');
     await trx('importFiles').insert({
       importId: csvImport.id,
       tenantId,
       content,
       byteSize: content.length,
-      sha256: createHash('sha256').update(content).digest(),
+      sha256,
     });
     const [report] = await trx('reports')
       .insert({

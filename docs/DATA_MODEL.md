@@ -291,6 +291,7 @@ CREATE TABLE imports (
   failed_count         integer NOT NULL DEFAULT 0,
   skipped_count        integer NOT NULL DEFAULT 0,
   error                text,
+  file_sha256          bytea NOT NULL CHECK (length(file_sha256) = 32),  -- "the same file" (A-17)
   created_at           timestamptz(3) NOT NULL DEFAULT now(),
   updated_at           timestamptz(3) NOT NULL DEFAULT now(),
   started_at           timestamptz(3),
@@ -331,6 +332,8 @@ CREATE TABLE import_row_results (
 ```
 
 `import_row_results` references `reports`, so its migration runs after `reports` (section 5.5) is created.
+
+**The same file twice (A-17, EC-BLK-9).** `imports.file_sha256` is the SHA-256 of the uploaded bytes, and the unique index `imports_file_once_idx (tenant_id, template_id, file_sha256) WHERE status <> 'failed'` allows one import per tenant, template and file. The upload inserts with `ON CONFLICT … DO NOTHING`; when nothing is inserted, it returns the existing import, with no new job or audit entry. Two simultaneous uploads of one file serialise on the index: the second waits for the first to commit, then finds it. A failed import doesn't count, so its file can be uploaded again (EC-BLK-13). A file with different bytes but overlapping references (a corrected or re-exported file) is a new import, whose already-imported rows end `skipped` (EC-BLK-8, EC-BLK-10). Added by migration `20261214090000_import_file_hash.js`.
 
 Every row gets a result, not only the failed ones. That's what makes the counts exact under retries: the counts in `imports` are *recomputed* from `import_row_results` in each chunk's transaction, never incremented (section 8.4).
 
@@ -497,6 +500,7 @@ Those are ten indexes on `reports`. At about 10,000 new reports a day, the extra
 | `templates UNIQUE (tenant_id, key)` | Finding a template by key (seed, CSV upload) |
 | `template_versions UNIQUE (template_id, version)` | Loading the latest version (`version = templates.latest_version`) |
 | `imports (tenant_id, uploaded_by, created_at DESC)` | An inspector's import list |
+| `imports UNIQUE (tenant_id, template_id, file_sha256) WHERE status <> 'failed'` | One import per identical file and template (A-17, EC-BLK-9) |
 | `imports (tenant_id, status, created_at) WHERE status IN ('queued', 'running')` | The worker's sweep for stuck imports |
 | `import_row_results PRIMARY KEY (import_id, row_number)` | The import summary and per-row errors; resuming after a crash (`max(row_number)`) |
 | `audit_log (tenant_id, entity_type, entity_id, created_at DESC)` | A report's history (FR-AUD-6) |
