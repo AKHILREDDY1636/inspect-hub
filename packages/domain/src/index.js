@@ -14,3 +14,4 @@ export { availableActions } from './reportActions.js';
 export { planRemoval, planRoleChange } from './userRules.js';
 export { isIsoDate } from './dates.js';
 export { listFields, validateDefinition } from './templateDefinition.js';
+export { validateAnswers } from './validation/validateAnswers.js';
