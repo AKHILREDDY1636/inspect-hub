@@ -3,6 +3,7 @@ import { AppShell } from './components/layout/AppShell.jsx';
 import { useMe } from './hooks/useAuth.js';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
+import { ReportPage } from './pages/ReportPage.jsx';
 
 // Each role's start page.
 const HOME = { inspector: '/reports', reviewer: '/queue', admin: '/queue' };
@@ -18,6 +19,7 @@ export const router = createBrowserRouter([
     element: <AppShell />,
     children: [
       { index: true, element: <Home /> },
+      { path: 'reports/:id', element: <ReportPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
