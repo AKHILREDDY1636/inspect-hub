@@ -118,14 +118,14 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
 - `permissions.js`: `can(user, action, report)` → `{ allowed, visible }` (RULES.md §1).
 - `statusMachine.js`: the T1–T11 table and `planTransition()`, which returns the next status, whether a reason is required, the validation mode and the audit action (RULES.md §2).
 - `templateDefinition.js`: the strict Zod schema for definitions (RULES.md §3).
-- `validation/`: `buildSchema` (cached per version ID), `validateAnswers(definition, answers, mode)` including normalisation, and `coerceRow` (RULES.md §4–§5).
+- `validation/`: `validateAnswers(definition, answers, mode)`, building its Zod schema from the definition and normalising values, and `csv.js` with `checkCsvHeader`, `coerceValue` and `coerceRow` (RULES.md §4–§5).
 - `auditDiff.js`: `diffAnswers(old, new)`.
 - A 60-field definition fixture, reused by the tests, the seed and the scale script.
 
 **Tests** (unit; no database)
 - Every role × action × status in the permission table (`it.each`).
 - Every (from, action) pair in the status machine: allowed pairs give the right result; everything else gives `INVALID_TRANSITION` (EC-REP-10).
-- Definitions: each structural rule, the reserved `reference` key, `maxLength` defaulting to its maximum, more than 150 fields rejected (EC-TPL-1).
+- Definitions: each structural rule, the reserved `reference` key, `maxLength` defaulting to 2,000 with 5,000 as the maximum, more than 150 fields rejected (EC-TPL-1).
 - `validateAnswers`:
   - draft mode allows missing required fields but rejects wrong types and out-of-range values (EC-REP-7);
   - submit mode lists every error at once (EC-REP-8);

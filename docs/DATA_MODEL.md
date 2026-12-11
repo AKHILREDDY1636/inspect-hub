@@ -558,8 +558,8 @@ FROM reports
 WHERE tenant_id = $1 AND id = $2;
 --    In packages/domain, the service then:
 --    - returns 404 if the row is missing or the user can't see it (EC-TEN-1, EC-TEN-6);
---    - returns 409 if row.version ≠ the version the client sent (EC-REP-1);
 --    - returns 409 if the status locks the report: in_review, approved or rejected (EC-REP-6);
+--    - returns 409 if row.version ≠ the version the client sent (EC-REP-1);
 --    - returns 422 if the status is submitted and there's no reason (EC-REP-3);
 --    - validates the answers: draft mode for drafts, submit mode once submitted (EC-REP-5, EC-REP-7);
 --    - computes the changes; if nothing changed, stops with "no changes" (EC-REP-4).

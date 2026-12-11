@@ -62,15 +62,19 @@ packages/domain/src/
 ├── index.js                  Public exports
 ├── constants.js              ROLES, STATUSES, AUDIT_ACTIONS, FIELD_TYPES, limits (MAX_ROWS = 10000, …)
 ├── errors.js                 AppError, ValidationError, ForbiddenError, NotFoundError, ConflictError, each with a code
-├── permissions.js            can(user, action, report?) → { allowed, visible }          RULES.md §1
-├── statusMachine.js          TRANSITIONS table; planTransition(report, action, actor)  RULES.md §2
-├── templateDefinition.js     Zod schema for definitions; validateDefinition()           RULES.md §3
+├── permissions.js            can(actor, action, resource?) → { visible, allowed }; reportListScope(actor)  RULES.md §1
+├── statusMachine.js          TRANSITIONS (T1–T11); planTransition, planAssignment, assertVersion        RULES.md §2
+├── reason.js                 normalizeReason(raw, requirement): trim, required check, 1,000-character limit
+├── reportActions.js          availableActions(actor, report) → the API's allowedActions
+├── userRules.js              planRoleChange, planRemoval: no changes to the admin's own account (A-24)
+├── templateDefinition.js     validateDefinition(), listFields()                                         RULES.md §3
 ├── validation/
-│   ├── buildSchema.js        Definition + mode → Zod schema (cached per version ID)
-│   ├── validateAnswers.js    validateAnswers(definition, answers, mode)                 RULES.md §4
-│   └── coerceRow.js          CSV cells → typed values; also used for queue filter values RULES.md §5
-├── auditDiff.js              diffAnswers(old, new) → { field: { old, new } }
-└── reason.js                 normalizeReason(): trim, required check, 1,000-character limit
+│   ├── validateAnswers.js    validateAnswers(definition, answers, mode): Zod built from the definition   RULES.md §4
+│   └── csv.js                checkCsvHeader, coerceValue (also used for queue filter values), coerceRow   RULES.md §5
+└── auditDiff.js              diffAnswers(before, after) → { field: { old, new } }
+
+packages/domain/fixtures/
+└── propertyInspection.js     The 60-field template used by tests, the seed and the scale-data script
 ```
 
 **What makes something a business rule:** it decides whether something is *allowed*, *valid*, or what its *result* is. For example: can this reviewer approve, is this answer valid, which status comes next, what changed. All of those live here, and nowhere else.

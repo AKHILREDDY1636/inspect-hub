@@ -127,7 +127,7 @@ These aren't repeated for each endpoint:
 - **Response:** `200 { "changed": true, "user": User }`, or `{ "changed": false, … }` if the user already has that role (nothing is written).
 - **Errors:**
   - `404 NOT_FOUND`;
-  - `409 LAST_ADMIN` if it's the admin's own account (EC-USR-3);
+  - `409 CANNOT_CHANGE_OWN_ACCOUNT` if it's the admin's own account (EC-USR-3);
   - `409 USER_INACTIVE` if the user has been removed;
   - `422 VALIDATION_FAILED`.
 - **Audit:** `user.role_changed`.
@@ -138,7 +138,7 @@ These aren't repeated for each endpoint:
 - **Response:** `200 { "user": User }`, with `active: false`.
 - **Errors:**
   - `404 NOT_FOUND`;
-  - `409 LAST_ADMIN` if it's the admin's own account;
+  - `409 CANNOT_CHANGE_OWN_ACCOUNT` if it's the admin's own account;
   - `409 USER_INACTIVE` if the user is already removed.
 - **Audit:** `user.removed`.
 
@@ -260,7 +260,7 @@ These aren't repeated for each endpoint:
   - `409 ALREADY_ASSIGNED`, with `assigneeId`, if someone else took it first (EC-REV-1, EC-REV-2);
   - `409 INVALID_TRANSITION`, with `currentStatus`, for any other status (EC-REV-3);
   - `422 INVALID_REFERENCE` if the assignee isn't an active reviewer in this tenant (EC-REV-4, EC-TEN-2).
-- **Audit:** `report.assigned`, or `report.reassigned` when the report was already `in_review` (EC-REV-5).
+- **Audit:** `report.assigned`, or `report.reassigned` when the report was already `in_review` (EC-REV-5). Reassigning to the current assignee changes nothing, writes no audit entry, and returns the unchanged report.
 
 ### `POST /api/reports/:id/decision`
 - **Roles:** the reviewer assigned to the report (T9, T10).

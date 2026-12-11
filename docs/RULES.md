@@ -67,7 +67,7 @@ stateDiagram-v2
 | T5 | `submitted` → `submitted` | edit answers | Owner | **required** | submit mode | | `report.edited` |
 | T6 | `submitted` → `in_review` | self-assign | Reviewer | no | | Assignee = the reviewer | `report.assigned` |
 | T7 | `submitted` → `in_review` | assign | Admin | no | | Assignee = the chosen reviewer | `report.assigned` |
-| T8 | `in_review` → `in_review` | reassign | Admin | no | | Assignee changes | `report.reassigned` |
+| T8 | `in_review` → `in_review` | reassign | Admin | no | | Assignee changes. Reassigning to the current assignee changes nothing and writes no audit entry. | `report.reassigned` |
 | T9 | `in_review` → `approved` | approve | Assigned reviewer | **required** | | Sets `decided_at` | `report.approved` |
 | T10 | `in_review` → `rejected` | reject | Assigned reviewer | **required** | | Sets `decided_at` | `report.rejected` |
 | T11 | `rejected` → `draft` | send back | Owner or admin | optional | | Clears the assignee and `decided_at` (A-3) | `report.sent_back` |
@@ -85,8 +85,8 @@ stateDiagram-v2
 1. Signed in and active? → `401`
 2. Can the user see the report? → `404`
 3. Can the user do this action? → `403`
-4. Does the version match? → `409 VERSION_CONFLICT`
-5. Is the transition allowed from the current status? → `409 INVALID_TRANSITION` or `REPORT_LOCKED`
+4. Is the transition allowed from the current status? → `409 INVALID_TRANSITION` or `REPORT_LOCKED`
+5. Does the version match, for endpoints that take one (saving answers, submitting)? → `409 VERSION_CONFLICT`
 6. Is a required reason present? → `422 REASON_REQUIRED`
 7. Do the answers pass validation? → `422 VALIDATION_FAILED`
 8. Did anything change? If not → `200 { "changed": false }`, with nothing written (EC-REP-4)
@@ -158,7 +158,7 @@ A fixed Zod schema checks the definition before a version is stored. Every probl
 
 | Type | Allowed rules | Rules on the rules |
 |---|---|---|
-| `text` | `maxLength` | An integer from 1 to 10,000; **10,000 if left out** |
+| `text` | `maxLength` | An integer from 1 to 5,000; **2,000 if left out**. With at most 150 fields, the largest possible report stays within the API's 2 MiB body limit. |
 | `number` | `min`, `max` | Finite numbers; `min ≤ max` if both are given |
 | `date` | `min`, `max` | Real calendar dates written `YYYY-MM-DD`; `min ≤ max` if both are given |
 | `select` | `options` (**required**) | 1 to 100 options; each a string of 1 to 200 characters after trimming; unique, ignoring case |
@@ -226,7 +226,7 @@ A save sends the **whole** `answers` object. It replaces the stored answers; it 
 - **Draft** mode lets a report be incomplete, but never wrong. A half-filled draft saves; a draft with `"abc"` in a number field doesn't (EC-REP-7).
 - **Submit** mode means a submitted report is always complete and valid, including after edits with a reason (EC-REP-5).
 
-Internally, `validateAnswers` builds a Zod schema from the definition: `z.object({...}).strict()`, with the required check added in `submit` mode. Built schemas are cached per template version ID, because a version never changes.
+Internally, `validateAnswers` builds a Zod schema from the definition: `z.object({...}).strict()`, with the required check added in `submit` mode. Schemas aren't cached: building one for 150 fields takes about a millisecond.
 
 ---
 
@@ -367,7 +367,7 @@ Every error response from the API has the same shape:
 | 409 | `INVALID_TRANSITION` | The action isn't allowed from the current status (EC-REP-9, EC-REP-10, EC-REV-3) | `currentStatus` |
 | 409 | `REPORT_LOCKED` | Editing answers in `in_review`, `approved` or `rejected` (EC-REP-6) | `currentStatus` |
 | 409 | `ALREADY_ASSIGNED` | Another reviewer took the report first (EC-REV-1, EC-REV-2) | `assigneeId` |
-| 409 | `LAST_ADMIN` | An admin trying to demote or remove themselves (EC-USR-3) | |
+| 409 | `CANNOT_CHANGE_OWN_ACCOUNT` | An admin trying to change their own role or remove themselves, so a tenant can't lock itself out of administration (A-24, EC-USR-3) | |
 | 409 | `EMAIL_TAKEN` | The email already exists in this tenant (EC-USR-4) | |
 | 409 | `TEMPLATE_VERSION_CONFLICT` | Another admin published a version first (EC-TPL-2) | `latestVersion` |
 | 409 | `TEMPLATE_KEY_TAKEN` | A template with this key already exists in the tenant | |
