@@ -55,6 +55,13 @@ export function parseQuery(schema, query) {
   });
 }
 
+/** A version number from the URL; anything but a positive integer names nothing, so 404. */
+export function parseVersion(raw) {
+  const parsed = z.coerce.number().int().positive().safeParse(raw);
+  if (!parsed.success || String(parsed.data) !== raw) throw new NotFoundError();
+  return parsed.data;
+}
+
 /**
  * An ID from the URL. One that isn't a UUID can't name anything, so it is 404 like any other
  * missing record, rather than reaching Postgres as a cast error.

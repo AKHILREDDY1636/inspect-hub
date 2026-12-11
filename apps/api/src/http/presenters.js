@@ -15,3 +15,39 @@ export function toUserDto(user) {
 export function toTenantDto(tenant) {
   return { id: tenant.id, code: tenant.code, name: tenant.name };
 }
+
+const userRef = (id, displayName) => (id ? { id, displayName } : null);
+
+export function toTemplateSummaryDto(template) {
+  return {
+    id: template.id,
+    key: template.key,
+    name: template.name,
+    latestVersion: template.latestVersion,
+    updatedAt: template.updatedAt,
+  };
+}
+
+export function toTemplateDto(template) {
+  return {
+    id: template.id,
+    key: template.key,
+    name: template.name,
+    latestVersion: template.latestVersion,
+    definition: template.definition,
+    versions: template.versions.map((version) => ({
+      version: version.version,
+      createdAt: version.createdAt,
+      createdBy: userRef(version.createdById, version.createdByName),
+    })),
+  };
+}
+
+export function toTemplateVersionDto(version) {
+  return {
+    templateId: version.templateId,
+    version: version.version,
+    definition: version.definition,
+    createdAt: version.createdAt,
+  };
+}

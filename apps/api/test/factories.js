@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { createKnex, hashPassword, withTenant } from '@inspecthub/core';
+import { createKnex, hashPassword, templates, withTenant } from '@inspecthub/core';
+import { propertyInspection, propertyInspectionV2Definition } from '@inspecthub/domain/fixtures';
 import request from 'supertest';
 import { testOwnerUrl } from '../../../test/env.js';
 import { CSRF } from './helpers.js';
@@ -36,6 +37,25 @@ export async function createUser(knex, tenantId, { role, active = true, displayN
       .returning(['id', 'email', 'role']),
   );
   return { ...user, password: PASSWORD };
+}
+
+/**
+ * The 60-field demo template, created through the service as `admin` (any admin in the tenant),
+ * with a unique key. `versions: 2` also publishes the v2 definition. → { id, key, name }
+ */
+export async function createTemplate(knex, tenantId, admin, { versions = 1 } = {}) {
+  const actor = { id: admin.id, tenantId, role: 'admin', requestId: null };
+  const template = await templates.create({ knex }, actor, {
+    ...propertyInspection,
+    key: `inspection_${randomUUID().slice(0, 8)}`,
+  });
+  if (versions === 2) {
+    await templates.publishVersion({ knex }, actor, template.id, {
+      basedOnVersion: 1,
+      definition: propertyInspectionV2Definition,
+    });
+  }
+  return template;
 }
 
 /** Signs in and returns a Supertest agent that keeps the session cookie. */

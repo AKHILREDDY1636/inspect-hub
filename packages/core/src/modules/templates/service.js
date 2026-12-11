@@ -13,6 +13,10 @@ import * as repo from './repo.js';
 
 const scopeOf = (actor) => ({ tenantId: actor.tenantId, actor, requestId: actor.requestId });
 
+function assertCanRead(actor) {
+  if (!can(actor, 'template.read').allowed) throw new ForbiddenError();
+}
+
 function assertCanWrite(actor) {
   if (!can(actor, 'template.write').allowed) throw new ForbiddenError();
 }
@@ -87,5 +91,36 @@ export async function publishVersion({ knex }, actor, templateId, { basedOnVersi
       changes: { version: { old: basedOnVersion, new: version } },
     });
     return { templateId, version };
+  });
+}
+
+/** Every template in the tenant, by name. */
+export async function list({ knex }, actor) {
+  assertCanRead(actor);
+  return withTenant(knex, scopeOf(actor), (ctx) => repo.list(ctx));
+}
+
+/**
+ * A template with its latest definition and the list of its versions.
+ * → { id, key, name, latestVersion, definition, versions: [{ version, createdAt, createdBy }] }
+ */
+export async function get({ knex }, actor, templateId) {
+  assertCanRead(actor);
+  return withTenant(knex, scopeOf(actor), async (ctx) => {
+    const template = await repo.findById(ctx, templateId);
+    if (!template) throw new NotFoundError();
+    const latest = await repo.findVersion(ctx, templateId, template.latestVersion);
+    const versions = await repo.listVersions(ctx, templateId);
+    return { ...template, definition: latest.definition, versions };
+  });
+}
+
+/** One version, for showing a report created on it (EC-TPL-4). → { templateId, version, … } */
+export async function getVersion({ knex }, actor, templateId, version) {
+  assertCanRead(actor);
+  return withTenant(knex, scopeOf(actor), async (ctx) => {
+    const found = await repo.findVersion(ctx, templateId, version);
+    if (!found) throw new NotFoundError();
+    return found;
   });
 }
