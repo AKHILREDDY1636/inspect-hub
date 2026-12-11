@@ -18,13 +18,13 @@ function assertAllowed(actor, action) {
 }
 
 /** Admin: every user in the tenant, optionally by role and active flag. */
-export function list({ knex }, actor, filters) {
+export async function list({ knex }, actor, filters) {
   assertAllowed(actor, 'user.list');
   return withTenant(knex, scopeOf(actor), (ctx) => repo.list(ctx, filters));
 }
 
 /** Anyone: names and roles only, for filters and pickers (docs/API.md §4). */
-export function directory({ knex }, actor) {
+export async function directory({ knex }, actor) {
   assertAllowed(actor, 'user.directory');
   return withTenant(knex, scopeOf(actor), (ctx) => repo.directory(ctx));
 }
@@ -62,7 +62,7 @@ async function loadTarget(ctx, userId) {
  * → { changed, user }; a role the user already has changes nothing and writes nothing.
  * Audit: user.role_changed.
  */
-export function changeRole({ knex }, actor, userId, role) {
+export async function changeRole({ knex }, actor, userId, role) {
   assertAllowed(actor, 'user.changeRole');
   return withTenant(knex, scopeOf(actor), async (ctx) => {
     const target = await loadTarget(ctx, userId);
@@ -85,7 +85,7 @@ export function changeRole({ knex }, actor, userId, role) {
  * in the same transaction. Their reports and audit history keep pointing at them.
  * Audit: user.removed.
  */
-export function remove({ knex }, actor, userId) {
+export async function remove({ knex }, actor, userId) {
   assertAllowed(actor, 'user.remove');
   return withTenant(knex, scopeOf(actor), async (ctx) => {
     const target = await loadTarget(ctx, userId);

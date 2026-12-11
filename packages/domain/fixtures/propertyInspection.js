@@ -133,3 +133,13 @@ export const propertyInspection = Object.freeze({
     ],
   },
 });
+
+// Version 2, published by the seed: version 1 plus an optional "solar panels" question in the
+// roof section. A field that exists in one version only (A-25, EC-TPL-4, EC-TPL-5).
+export const propertyInspectionV2Definition = Object.freeze({
+  sections: propertyInspection.definition.sections.map((section) =>
+    section.key === 'roof'
+      ? { ...section, fields: [...section.fields, yesno('solar_panels', 'Solar panels fitted?')] }
+      : section,
+  ),
+});

@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { propertyInspection } from '../fixtures/propertyInspection.js';
+import {
+  propertyInspection,
+  propertyInspectionV2Definition,
+} from '../fixtures/propertyInspection.js';
 import { isIsoDate } from './dates.js';
-import { listFields, validateDefinition } from './templateDefinition.js';
+import {
+  assertValidDefinition,
+  listFields,
+  validateDefinition,
+  validateNewTemplate,
+} from './templateDefinition.js';
 
 const field = (key, extra = {}) => ({ key, label: key, type: 'text', ...extra });
 const oneSection = (...fields) => ({ sections: [{ key: 'main', title: 'Main', fields }] });
@@ -109,5 +117,45 @@ describe('isIsoDate', () => {
     [20261211, false],
   ])('%o → %s', (value, expected) => {
     expect(isIsoDate(value)).toBe(expected);
+  });
+});
+
+describe('validateNewTemplate', () => {
+  it('accepts the demo template and applies the definition defaults', () => {
+    const result = validateNewTemplate(propertyInspection);
+    expect(result.key).toBe('property_inspection');
+    expect(result.name).toBe('Property inspection');
+    expect(listFields(result.definition).get('access_notes').rules.maxLength).toBe(2000);
+  });
+
+  it('lists key, name and definition problems together, under "definition." (EC-TPL-1)', () => {
+    let error;
+    try {
+      validateNewTemplate({ key: 'Bad Key', name: ' ', definition: { sections: [] } });
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error.code).toBe('VALIDATION_FAILED');
+    const fields = error.details.fields.map((problem) => problem.field);
+    expect(fields.slice(0, 2)).toEqual(['key', 'name']);
+    expect(fields.slice(2).every((field) => field.startsWith('definition'))).toBe(true);
+    expect(fields.length).toBeGreaterThan(2);
+  });
+});
+
+describe('assertValidDefinition', () => {
+  it('returns the v2 demo definition, which adds one field to v1', () => {
+    const v2 = assertValidDefinition(propertyInspectionV2Definition);
+    expect(listFields(v2).size).toBe(61);
+    expect(listFields(v2).get('solar_panels')).toMatchObject({ type: 'yesno', required: false });
+  });
+
+  it('throws VALIDATION_FAILED listing every problem (EC-TPL-1)', () => {
+    expect(() => assertValidDefinition({ sections: 'none' })).toThrow(
+      expect.objectContaining({
+        code: 'VALIDATION_FAILED',
+        details: { fields: [expect.objectContaining({ field: 'definition.sections' })] },
+      }),
+    );
   });
 });

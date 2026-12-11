@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { KEY_PATTERN, LIMITS, RESERVED_FIELD_KEYS } from './constants.js';
 import { isIsoDate } from './dates.js';
+import { ValidationError } from './errors.js';
 
 // The structure of a template version's definition (docs/RULES.md §3). Objects are strict, so a
 // typo such as "maxlength" is reported instead of silently ignored.
@@ -173,6 +174,47 @@ export function validateDefinition(definition) {
     ...crossFieldProblems(definition),
   ];
   return errors.length === 0 ? { ok: true, value: parsed.data } : { ok: false, errors };
+}
+
+// Definition problems as the fields of a VALIDATION_FAILED error, under "definition.".
+const definitionFields = (errors) =>
+  errors.map(({ path, code, message }) => ({
+    field: path ? `definition.${path}` : 'definition',
+    code,
+    message,
+  }));
+
+/**
+ * A definition about to be stored as a new version. Throws VALIDATION_FAILED listing every
+ * problem (EC-TPL-1); otherwise returns it with defaults applied.
+ */
+export function assertValidDefinition(definition) {
+  const result = validateDefinition(definition);
+  if (!result.ok) throw ValidationError.fields(definitionFields(result.errors));
+  return result.value;
+}
+
+const templateMetaSchema = z.object({ key, name: label });
+
+/**
+ * A new template: its key, its name and version 1's definition (FR-TPL-1). Lists every problem
+ * at once, the key and name first. → { key, name, definition }, with the definition's defaults.
+ */
+export function validateNewTemplate({ key: rawKey, name, definition }) {
+  const meta = templateMetaSchema.safeParse({ key: rawKey, name });
+  const result = validateDefinition(definition);
+  const problems = [
+    ...(meta.success
+      ? []
+      : meta.error.issues.map((issue) => ({
+          field: pathOf(issue.path),
+          code: 'INVALID_VALUE',
+          message: issue.message,
+        }))),
+    ...(result.ok ? [] : definitionFields(result.errors)),
+  ];
+  if (problems.length > 0) throw ValidationError.fields(problems);
+  return { key: meta.data.key, name: meta.data.name, definition: result.value };
 }
 
 /** The fields of a validated definition, in order: Map<key, field>. */
