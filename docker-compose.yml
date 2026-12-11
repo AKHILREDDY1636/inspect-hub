@@ -1,5 +1,7 @@
-# Local stack. Phase 1: databases only. The api service is added in Phase 4 and the worker in
-# Phase 6 (docs/BUILD_PLAN.md). Passwords come from .env (copy .env.example).
+# Local stack: `cp .env.example .env && docker compose up --build`. Passwords come from .env.
+# The one image (inspecthub:local) is built once, by `migrate`; `api` reuses it and never pulls.
+# `migrate` runs db:setup as the owner, and `api` starts only after it has succeeded. The worker is
+# added in Phase 6 (docs/BUILD_PLAN.md).
 x-postgres: &postgres
   image: postgres:17
   # Checks over TCP on purpose. On first start, the image runs docker/postgres/init against a
@@ -42,6 +44,46 @@ services:
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
     tmpfs:
       - /var/lib/postgresql/data
+
+  # One-shot: migrations, the pg-boss schema and grants, then the seed, as the owner. The only
+  # container that gets the owner's password. Safe to run on every `up`.
+  migrate:
+    build: .
+    image: inspecthub:local
+    command: ['node', 'packages/db/src/setup.js']
+    environment:
+      DATABASE_URL_OWNER: postgres://inspecthub_owner:${INSPECTHUB_OWNER_PASSWORD:?set INSPECTHUB_OWNER_PASSWORD in .env}@db:5432/inspecthub
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: 'no'
+
+  api:
+    image: inspecthub:local
+    pull_policy: never
+    command: ['node', 'apps/api/src/server.js']
+    environment:
+      DATABASE_URL_APP: postgres://inspecthub_app:${INSPECTHUB_APP_PASSWORD:?set INSPECTHUB_APP_PASSWORD in .env}@db:5432/inspecthub
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      PORT: 3000
+    ports:
+      - '${PORT:-3000}:3000'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      start_period: 20s
+      start_interval: 1s
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
 
 volumes:
   db-data:

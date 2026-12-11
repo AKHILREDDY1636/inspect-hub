@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/coverage
+**/test
+**/*.test.js
+.env
+.env.*
+!.env.example
+.git
+.github
+ai
+docs
+*.md
+*.pdf
