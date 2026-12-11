@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { planRemoval, planRoleChange } from './userRules.js';
+import {
+  normalizeEmail,
+  normalizeOrganisationCode,
+  planRemoval,
+  planRoleChange,
+} from './userRules.js';
 
 const admin = { id: 'admin-1', role: 'admin', active: true };
 const reviewer = { id: 'reviewer-1', role: 'reviewer', active: true };
@@ -56,5 +61,12 @@ describe('planRemoval', () => {
     expect(() => planRemoval(admin, removed)).toThrow(
       expect.objectContaining({ code: 'USER_INACTIVE' }),
     );
+  });
+});
+
+describe('sign-in normalisation', () => {
+  it('ignores case and surrounding spaces in emails and organisation codes (A-20)', () => {
+    expect(normalizeEmail('  Ana@Acme.TEST ')).toBe('ana@acme.test');
+    expect(normalizeOrganisationCode(' ACME ')).toBe('acme');
   });
 });

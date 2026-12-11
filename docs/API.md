@@ -10,7 +10,7 @@ Every endpoint the SPA uses. Permissions, status rules, validation and error cod
 |---|---|
 | Base path | `/api`. The API also serves the built SPA from `/`. |
 | Format | JSON with `camelCase` keys. IDs are UUIDs. Timestamps are ISO 8601 in UTC with milliseconds (`2026-12-11T09:30:00.123Z`). Dates are `YYYY-MM-DD`. |
-| Authentication | Session cookie `ih.sid` (httpOnly, `SameSite=Lax`, `Secure` in production), set by `POST /api/auth/login`. Every endpoint except `login` and `health` needs it. |
+| Authentication | Session cookie `ih.sid` (httpOnly, `SameSite=Lax`, `Secure` in production through `COOKIE_SECURE`), set by `POST /api/auth/login`. It expires after 8 hours without a request. Every endpoint except `login` and `health` needs it. |
 | Protection against cross-site requests | Every `POST`, `PUT`, `PATCH` and `DELETE`, including `login`, must send the header `X-Requested-With: InspectHub`. Without it: `403 CSRF_CHECK_FAILED`. |
 | Body limits | JSON bodies up to 2 MiB; CSV uploads up to 20 MiB. Over the limit: `413 PAYLOAD_TOO_LARGE`. |
 | Errors | Always `{ "error": { "code", "message", "details"?, "requestId" } }`. The codes are in RULES.md §7. |

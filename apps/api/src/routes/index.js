@@ -1,13 +1,18 @@
 import express, { Router } from 'express';
 import { notFound } from '../middleware/errorHandler.js';
+import { loadUser } from '../middleware/loadUser.js';
 import { requireCsrfHeader } from '../middleware/requireCsrfHeader.js';
 import { sessionMiddleware } from '../middleware/session.js';
+import { authRoutes } from './auth.routes.js';
 import { healthRoutes } from './health.routes.js';
 
 // JSON bodies up to 2 MiB (docs/API.md §1): a 150-field report at the text limits fits.
 const JSON_LIMIT = '2mb';
 
-/** Everything under /api. Health comes first, so it needs neither a session nor a body. */
+/**
+ * Everything under /api. Health comes first, so it needs neither a session nor a body. Every
+ * resource router other than health and sign-in is mounted behind requireAuth.
+ */
 export function apiRoutes(deps) {
   const { config, sessionStore } = deps;
   const router = Router();
@@ -21,6 +26,8 @@ export function apiRoutes(deps) {
       cookieSecure: config.cookieSecure,
     }),
   );
+  router.use(loadUser(deps));
+  router.use('/auth', authRoutes(deps));
   router.use(notFound);
   return router;
 }

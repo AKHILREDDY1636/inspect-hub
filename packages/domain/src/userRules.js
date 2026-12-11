@@ -34,3 +34,13 @@ export function planRemoval(actor, target) {
   assertChangeable(actor, target);
   return { changes: { active: { old: true, new: false } } };
 }
+
+/** Emails are stored and compared in lower case, so sign-in ignores case (docs/DATA_MODEL.md §4). */
+export function normalizeEmail(raw) {
+  return raw.trim().toLowerCase();
+}
+
+/** Organisation codes are lower case (the CHECK on tenants.code); sign-in ignores case. */
+export function normalizeOrganisationCode(raw) {
+  return raw.trim().toLowerCase();
+}
