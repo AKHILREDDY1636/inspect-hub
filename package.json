@@ -14,7 +14,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "test:unit": "vitest run --project domain"
+    "test:unit": "vitest run --project domain",
+    "db:migrate": "npm run migrate -w @inspecthub/db"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

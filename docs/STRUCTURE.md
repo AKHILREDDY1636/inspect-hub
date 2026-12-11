@@ -374,7 +374,7 @@ Lists that use a cursor use `useInfiniteQuery`, with `getNextPageParam: (page) =
 packages/db/
 ├── knexfile.js                  Uses DATABASE_URL_OWNER: everything in this package runs as the owner role
 ├── migrations/
-│   ├── 20261212090000_extensions_and_helpers.js   app_current_tenant(), the audit trigger function
+│   ├── 20261212090000_helpers.js                  app_current_tenant(), the audit trigger function
 │   ├── 20261212090100_tenants_users_sessions.js
 │   ├── 20261212090200_templates.js
 │   ├── 20261212090300_imports_and_reports.js       imports, import_files, reports, import_row_results
