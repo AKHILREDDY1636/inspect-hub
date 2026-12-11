@@ -11,6 +11,7 @@ import {
   validateAnswers,
 } from '@inspecthub/domain';
 import { recordAudit } from '../../audit/record.js';
+import * as auditRepo from '../../audit/repo.js';
 import { withTenant } from '../../db/withTenant.js';
 import * as templatesRepo from '../templates/repo.js';
 import * as repo from './repo.js';
@@ -153,5 +154,13 @@ export async function submit({ knex }, actor, reportId, { version }) {
       changes: { status: { old: report.status, new: transition.to } },
     });
     return repo.findById(ctx, reportId);
+  });
+}
+
+/** A report's audit history, newest first, for anyone who can see the report (A-26). */
+export async function history({ knex }, actor, reportId) {
+  return withTenant(knex, scopeOf(actor), async (ctx) => {
+    const report = await loadFor(ctx, actor, reportId, 'report.history');
+    return auditRepo.reportHistory(ctx, reportId, report.createdAt);
   });
 }

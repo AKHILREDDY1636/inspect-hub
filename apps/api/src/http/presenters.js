@@ -84,3 +84,18 @@ export function toReportDto(report, actor) {
     allowedActions: availableActions(actor, report),
   };
 }
+
+/** AuditEntry (docs/API.md §6). The actor is null for entries the system wrote. */
+export function toAuditEntryDto(entry) {
+  return {
+    id: entry.id,
+    createdAt: entry.createdAt,
+    actor: userRef(entry.actorId, entry.actorName),
+    entityType: entry.entityType,
+    entityId: entry.entityId,
+    action: entry.action,
+    changes: entry.changes,
+    reason: entry.reason,
+    importId: entry.importId,
+  };
+}

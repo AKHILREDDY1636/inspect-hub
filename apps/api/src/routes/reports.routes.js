@@ -1,7 +1,7 @@
 import { reports } from '@inspecthub/core';
 import { Router } from 'express';
 import { decodeCursor, encodeCursor } from '../http/cursor.js';
-import { toReportDto, toReportSummaryDto } from '../http/presenters.js';
+import { toAuditEntryDto, toReportDto, toReportSummaryDto } from '../http/presenters.js';
 import * as schemas from '../http/schemas.js';
 
 export function reportsRoutes(deps) {
@@ -45,6 +45,11 @@ export function reportsRoutes(deps) {
     const { version } = schemas.parseInput(schemas.submitReport, req.body);
     const report = await reports.submit(deps, req.actor, id, { version });
     res.json(toReportDto(report, req.actor));
+  });
+
+  router.get('/:id/history', async (req, res) => {
+    const entries = await reports.history(deps, req.actor, schemas.parseId(req.params.id));
+    res.json({ items: entries.map(toAuditEntryDto) });
   });
 
   return router;
