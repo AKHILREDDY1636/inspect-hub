@@ -13,6 +13,7 @@ import { recordAudit, recordAuditMany } from '../../audit/record.js';
 import { withTenant } from '../../db/withTenant.js';
 import { enqueueImport } from '../../jobs/queue.js';
 import * as templatesRepo from '../templates/repo.js';
+import * as tenantsRepo from '../tenants/repo.js';
 import { readCsv } from './csvFile.js';
 import * as repo from './repo.js';
 
@@ -210,4 +211,56 @@ export async function finish({ knex }, found) {
       return true;
     },
   );
+}
+
+// What the uploader sees on a failed import. The underlying error can hold SQL or internal detail,
+// so it goes to the worker's log, never to the import or the API (CLAUDE.md, code rule 6).
+export const IMPORT_FAILED_MESSAGE =
+  'The import stopped after several attempts. Rows already created are kept; upload the file ' +
+  'again to process the rest.';
+
+/**
+ * Marks an import failed once its job has used up every retry (EC-BLK-13), from the import.fail
+ * dead-letter queue, so it also happens when the worker died rather than threw. Rows already
+ * created stay created and counted. Writes import.failed as the uploader.
+ * → true if this call failed it; false if it had already finished
+ */
+export async function fail({ knex }, { tenantId, importId }) {
+  const message = IMPORT_FAILED_MESSAGE;
+  return withTenant(knex, { tenantId }, async (ctx) => {
+    const uploadedBy = await repo.markFailed(ctx, importId, message);
+    if (!uploadedBy) return false;
+    await repo.recount(ctx, importId);
+    await recordAudit(
+      { ...ctx, actor: { id: uploadedBy } },
+      {
+        entityType: 'import',
+        entityId: importId,
+        action: 'import.failed',
+        changes: { error: { old: null, new: message } },
+      },
+    );
+    return true;
+  });
+}
+
+export const SWEEP_AFTER_MINUTES = 2;
+
+/**
+ * Queues again every import that has stayed queued for SWEEP_AFTER_MINUTES (docs/DATA_MODEL.md
+ * §8.6): the upload committed but its job was never queued, or was lost. Runs every minute in the
+ * worker, tenant by tenant. The singleton key stops it queueing a second job for an import that
+ * already has one. → how many imports it queued
+ */
+export async function sweep({ knex, boss }) {
+  let queued = 0;
+  for (const tenantId of await tenantsRepo.listIds(knex)) {
+    const stale = await withTenant(knex, { tenantId }, (ctx) =>
+      repo.listStaleQueued(ctx, SWEEP_AFTER_MINUTES),
+    );
+    for (const importId of stale) {
+      if (await enqueueImport(boss, { tenantId, importId })) queued += 1;
+    }
+  }
+  return queued;
 }

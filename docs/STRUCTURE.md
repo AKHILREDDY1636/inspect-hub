@@ -240,12 +240,14 @@ apps/worker/src/
 ├── config.js                    Environment variables parsed with Zod
 └── handlers/
     ├── importProcess.js         'import.process'           processes one import, chunk by chunk
+    ├── importFail.js            'import.fail'              dead letters of import.process: mark the import failed
     └── importSweep.js           'import.sweep'             every minute: re-enqueue imports stuck in queued
 ```
 
 | Job | Payload | Triggered by | Retries |
 |---|---|---|---|
-| `import.process` | `{ tenantId, importId }`, with `singletonKey = importId` | `POST /api/imports`, and the sweep | 3, with exponential backoff |
+| `import.process` | `{ tenantId, importId }`, with `singletonKey = importId`; policy `exclusive`, so one job per import waits or runs at a time | `POST /api/imports`, and the sweep | 3, with exponential backoff. A job whose worker stops sending heartbeats for 30 s, or that runs 10 minutes, is failed and retried. When retries run out it moves to `import.fail`. |
+| `import.fail` | the dead-lettered job: its `data`, and the last error in `sourceOutput` | pg-boss, when an `import.process` job has used up its retries | 5, with exponential backoff |
 | `import.sweep` | none | pg-boss schedule, `* * * * *` (every minute) | none; the next run picks it up |
 
 **`import.process`, step by step.** Each numbered step is a service call; the handler only coordinates them.
@@ -254,8 +256,7 @@ apps/worker/src/
 2. **Read** the whole file with `readCsv` from `core`, the reader the API used at upload. **Plan** every row with `planImportRows` from `domain`: parse errors, later duplicate references (EC-BLK-7), then `coerceRow` and `validateAnswers(…, 'submit')`. Rows that already have a result are left out.
 3. **For each chunk of 500 rows,** call **`imports.commitChunk`**. That's one transaction: lock the import, insert the reports with `ON CONFLICT DO NOTHING`, their audit entries through `recordAuditMany`, and the row results, then recompute the progress (DATA_MODEL.md §8.4).
 4. **`imports.finish`.** Mark the import `completed` and write `import.completed`, in one transaction.
-5. **On an error,** rethrow it, so pg-boss retries with backoff. If this was the last attempt, call **`imports.fail`** first, which marks the import `failed` with the message and writes `import.failed` (EC-BLK-13).
-   - *To check during the build:* how the installed pg-boss version exposes the attempt count on a job.
+5. **On an error,** rethrow it, so pg-boss retries with backoff. When the retries run out, pg-boss moves the job to the **`import.fail`** dead-letter queue, whose handler calls **`imports.fail`**: the import becomes `failed` and `import.failed` is written (EC-BLK-13). The dead-letter queue also catches a worker that died, whose job expired or lost its heartbeat, where no code of the failed run could have reacted. The import gets a fixed message fit to show the uploader; the actual error, which can hold SQL, goes only to the worker's log.
 
 Rows that were already committed are never processed again, and the unique `reference` makes even an overlapping run harmless (EC-BLK-12).
 

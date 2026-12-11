@@ -2,14 +2,29 @@
 // because creating a queue needs DDL rights the app role doesn't have (docs/DATA_MODEL.md §2).
 export const JOBS = Object.freeze({
   importProcess: 'import.process',
+  importFail: 'import.fail',
   importSweep: 'import.sweep',
 });
 
-// Options each queue is created with. import.process retries 3 times with exponential backoff;
-// a failed sweep isn't retried, because the next one runs a minute later.
+// Each queue's options, in creation order: a dead-letter queue must exist before the queue that
+// names it. `policy` can't change once a queue exists; the rest is brought in line on every setup.
+//   import.process: one job per import waiting or running at a time (policy 'exclusive', with the
+//     import as singleton key); 3 retries with exponential backoff; a job whose worker stops
+//     sending heartbeats for 30 s, or that runs 10 minutes, is failed and retried; when retries
+//     run out, the job moves to import.fail, which marks the import failed (EC-BLK-13).
+//   import.fail: retried, so a brief outage can't leave an import running for ever.
+//   import.sweep: not retried; the next one runs a minute later.
 export const QUEUE_OPTIONS = Object.freeze({
-  [JOBS.importProcess]: { retryLimit: 3, retryBackoff: true },
-  [JOBS.importSweep]: { retryLimit: 0 },
+  [JOBS.importFail]: { policy: 'standard', retryLimit: 5, retryBackoff: true },
+  [JOBS.importProcess]: {
+    policy: 'exclusive',
+    retryLimit: 3,
+    retryBackoff: true,
+    expireInSeconds: 600,
+    heartbeatSeconds: 30,
+    deadLetter: JOBS.importFail,
+  },
+  [JOBS.importSweep]: { policy: 'standard', retryLimit: 0 },
 });
 
 // How the API and the worker start pg-boss as the app role: never migrate (DDL), and never

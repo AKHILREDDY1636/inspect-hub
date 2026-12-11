@@ -77,7 +77,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE inspecthub_owner IN SCHEMA pgboss
   GRANT EXECUTE ON FUNCTIONS TO inspecthub_app;
 ```
 
-Queues are created only in `db:setup`, and the application never creates one at runtime. A plain queue is only a row in `pgboss.queue`, but a partitioned one creates a table, and keeping queue creation in one place keeps the app role's rights simple. Creating an existing queue does nothing, so `db:setup` stays safe to run again.
+Queues are created only in `db:setup`, and the application never creates one at runtime. Their options live in `QUEUE_OPTIONS` (`packages/core/src/jobs/queue.js`); a later setup updates an existing queue's options, but a queue's policy can't change once it exists, so `db:setup` stops with a message to recreate the local database (`docker compose down -v`) when it finds an older one. A plain queue is only a row in `pgboss.queue`, but a partitioned one creates a table, and keeping queue creation in one place keeps the app role's rights simple. Creating an existing queue does nothing, so `db:setup` stays safe to run again.
 
 ### Table grants (in the migrations, run as the owner)
 

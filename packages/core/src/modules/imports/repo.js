@@ -261,3 +261,29 @@ export async function markCompleted(ctx, id) {
     .update({ status: 'completed', finishedAt: now, updatedAt: now });
   return count === 1;
 }
+
+/**
+ * queued or running → failed, with the error (EC-BLK-13). Rows already committed stay, and so do
+ * their counts. → the uploader's ID for the run that failed it, or null if it had finished
+ */
+export async function markFailed(ctx, id, error) {
+  assertTenant(ctx);
+  const now = ctx.trx.fn.now();
+  const [row] = await ctx
+    .trx('imports')
+    .where({ tenantId: ctx.tenantId, id })
+    .whereIn('status', ['queued', 'running'])
+    .update({ status: 'failed', error, finishedAt: now, updatedAt: now })
+    .returning('uploadedBy');
+  return row?.uploadedBy ?? null;
+}
+
+/** Imports still queued after `minutes`: their job was lost, or never queued (§8.6). */
+export function listStaleQueued(ctx, minutes) {
+  assertTenant(ctx);
+  return ctx
+    .trx('imports')
+    .where({ tenantId: ctx.tenantId, status: 'queued' })
+    .andWhereRaw('created_at < now() - make_interval(mins => ?)', [minutes])
+    .pluck('id');
+}

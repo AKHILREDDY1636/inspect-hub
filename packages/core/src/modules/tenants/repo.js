@@ -9,3 +9,12 @@ export async function insert(ctx, { code, name }) {
     .returning(['id', 'code', 'name']);
   return tenant;
 }
+
+/**
+ * Every tenant's ID, for the worker's sweep, which then works inside each tenant in turn
+ * (docs/DATA_MODEL.md §3). `tenants` has no row-level security, so this is the one read across
+ * tenants, and it returns IDs only.
+ */
+export function listIds(knex) {
+  return knex('tenants').orderBy('id').pluck('id');
+}

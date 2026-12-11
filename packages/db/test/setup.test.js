@@ -81,7 +81,12 @@ describe('db:setup', () => {
     return {
       demo: await demoCounts(),
       migrations: await count('knex_migrations'),
-      queues: (await owner.raw('select name from pgboss.queue order by name')).rows,
+      // The app's queues only: other tests create queues of their own at the same time.
+      queues: (
+        await owner.raw('select name from pgboss.queue where name = any(?) order by name', [
+          Object.values(JOBS),
+        ])
+      ).rows,
     };
   }
 
@@ -90,7 +95,27 @@ describe('db:setup', () => {
     expect(await setup(testOwnerUrl)).toEqual({ seeded: false });
     expect(await setup(testOwnerUrl)).toEqual({ seeded: false });
     expect(await snapshot()).toEqual(before);
-    expect(before.queues).toEqual([{ name: JOBS.importProcess }, { name: JOBS.importSweep }]);
+    expect(before.queues).toEqual([
+      { name: JOBS.importFail },
+      { name: JOBS.importProcess },
+      { name: JOBS.importSweep },
+    ]);
+  });
+
+  it('stops with a clear message when a queue has an older policy', async () => {
+    const boss = new PgBoss({ connectionString: testOwnerUrl, supervise: false, schedule: false });
+    await boss.start();
+    try {
+      await boss.deleteQueue(JOBS.importSweep);
+      await boss.createQueue(JOBS.importSweep, { policy: 'short' });
+      await expect(setup(testOwnerUrl)).rejects.toThrow(
+        /"import\.sweep" has policy "short".*docker compose down -v/,
+      );
+    } finally {
+      await boss.deleteQueue(JOBS.importSweep);
+      await boss.createQueue(JOBS.importSweep, { policy: 'standard', retryLimit: 0 });
+      await boss.stop({ graceful: false });
+    }
   });
 });
 
