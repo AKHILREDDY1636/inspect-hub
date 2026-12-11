@@ -32,6 +32,14 @@ export default defineConfig({
           globalSetup,
         },
       },
+      {
+        test: {
+          name: 'db',
+          root: './packages/db',
+          include: ['test/**/*.test.js'],
+          globalSetup,
+        },
+      },
     ],
   },
 });
