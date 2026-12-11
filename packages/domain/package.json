@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.js"
+    ".": "./src/index.js",
+    "./fixtures": "./fixtures/propertyInspection.js"
   },
   "dependencies": {
     "zod": "^4.6.7"

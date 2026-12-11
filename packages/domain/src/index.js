@@ -12,3 +12,5 @@ export {
 export { normalizeReason } from './reason.js';
 export { availableActions } from './reportActions.js';
 export { planRemoval, planRoleChange } from './userRules.js';
+export { isIsoDate } from './dates.js';
+export { listFields, validateDefinition } from './templateDefinition.js';
