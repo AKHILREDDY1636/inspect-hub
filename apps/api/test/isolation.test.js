@@ -69,6 +69,15 @@ const endpoints = [
     'POST /:id/send-back',
     (agent, id) => agent.post(`/api/reports/${id}/send-back`).set(CSRF).send({}),
   ],
+  ['POST /:id/assign', (agent, id) => agent.post(`/api/reports/${id}/assign`).set(CSRF).send({})],
+  [
+    'POST /:id/decision',
+    (agent, id) =>
+      agent
+        .post(`/api/reports/${id}/decision`)
+        .set(CSRF)
+        .send({ decision: 'approve', reason: 'Probe' }),
+  ],
 ];
 
 describe('another tenant’s report ID (EC-TEN-1)', () => {
@@ -96,6 +105,9 @@ describe('a role that may see the report but not do this (EC-TEN-8)', () => {
     ['POST /:id/submit', 'reviewer'],
     ['POST /:id/submit', 'admin'],
     ['POST /:id/send-back', 'reviewer'],
+    ['POST /:id/assign', 'inspector'],
+    ['POST /:id/decision', 'admin'],
+    ['POST /:id/decision', 'reviewer'],
   ])('%s answers 403 to a %s', async (name, who) => {
     const [, call] = endpoints.find(([endpoint]) => endpoint === name);
     const target = name === 'POST /:id/send-back' ? rejected : report;

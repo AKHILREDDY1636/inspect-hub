@@ -21,6 +21,8 @@ const { app, knex } = harness;
 let tenant;
 let template;
 let otherTemplate;
+let inspectorId;
+let otherReviewerId;
 const agents = {};
 
 beforeAll(async () => {
@@ -33,11 +35,10 @@ beforeAll(async () => {
     other.id,
     await createUser(knex, other.id, { role: 'admin' }),
   );
-  agents.inspector = await signIn(
-    app,
-    tenant,
-    await createUser(knex, tenant.id, { role: 'inspector' }),
-  );
+  const inspector = await createUser(knex, tenant.id, { role: 'inspector' });
+  inspectorId = inspector.id;
+  agents.inspector = await signIn(app, tenant, inspector);
+  otherReviewerId = (await createUser(knex, tenant.id, { role: 'reviewer' })).id;
   agents.reviewer = await signIn(
     app,
     tenant,
@@ -109,6 +110,59 @@ describe('a failing request writes no audit entry', () => {
       async () => {
         const report = await createSubmitted(agents.inspector, template.id);
         return () => agents.admin.post(`/api/reports/${report.id}/send-back`).set(CSRF).send({});
+      },
+    ],
+    [
+      'assign to someone who isn’t a reviewer (422)',
+      422,
+      async () => {
+        const report = await createSubmitted(agents.inspector, template.id);
+        return () =>
+          agents.admin
+            .post(`/api/reports/${report.id}/assign`)
+            .set(CSRF)
+            .send({ assigneeId: inspectorId });
+      },
+    ],
+    [
+      'self-assign a report already taken (409)',
+      409,
+      async () => {
+        const report = await createSubmitted(agents.inspector, template.id);
+        await agents.admin
+          .post(`/api/reports/${report.id}/assign`)
+          .set(CSRF)
+          .send({ assigneeId: otherReviewerId });
+        return () => agents.reviewer.post(`/api/reports/${report.id}/assign`).set(CSRF).send({});
+      },
+    ],
+    [
+      'decide without a reason (422)',
+      422,
+      async () => {
+        const report = await createSubmitted(agents.inspector, template.id);
+        await agents.reviewer.post(`/api/reports/${report.id}/assign`).set(CSRF).send({});
+        return () =>
+          agents.reviewer
+            .post(`/api/reports/${report.id}/decision`)
+            .set(CSRF)
+            .send({ decision: 'approve', reason: ' ' });
+      },
+    ],
+    [
+      'decide a report assigned to someone else (403)',
+      403,
+      async () => {
+        const report = await createSubmitted(agents.inspector, template.id);
+        await agents.admin
+          .post(`/api/reports/${report.id}/assign`)
+          .set(CSRF)
+          .send({ assigneeId: otherReviewerId });
+        return () =>
+          agents.reviewer
+            .post(`/api/reports/${report.id}/decision`)
+            .set(CSRF)
+            .send({ decision: 'reject', reason: 'Not mine' });
       },
     ],
   ];
