@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run lint
+
+      - run: npm run format:check
+
+      # The test database runs from docker-compose.yml, as it does locally, so the roles init
+      # script runs the same way. The .env.example placeholders are fine for a throwaway CI database.
+      - name: Start test database
+        run: |
+          cp .env.example .env
+          docker compose up -d --wait db-test
+
+      - run: npm test
