@@ -304,7 +304,9 @@ These aren't repeated for each endpoint:
 ## 7. Review queue
 
 ### `GET /api/review-queue`
-- **Roles:** reviewer, admin. Drafts are never included (A-10).
+- **Roles:** reviewer, admin.
+  - Reviewers never see drafts (A-10).
+  - Admins see every report, drafts included, so this is also the admin's list of all reports. There's no separate admin list endpoint.
 - **Response:** `200 { "items": [ReportSummary], "nextCursor": "…" | null }`.
 - **Audit:** none.
 
@@ -314,7 +316,7 @@ All filters are optional and combine with AND.
 
 | Parameter | Type | Meaning |
 |---|---|---|
-| `status` | `submitted` \| `in_review` \| `approved` \| `rejected` | One status. If left out: every status except `draft`. |
+| `status` | `draft` (admins only) \| `submitted` \| `in_review` \| `approved` \| `rejected` | One status. If left out: every status except `draft` for a reviewer, every status for an admin. A reviewer asking for `draft` gets `422 INVALID_FILTER`. |
 | `templateId` | UUID | Reports of this template, any version |
 | `field` | field key | The field-value filter (A-11). **Needs `templateId` and `value`.** |
 | `value` | string | The value `field` must equal. It's converted to the field's type with the same rules as a CSV cell (RULES.md §5): `25` becomes a number, `yes` becomes `true`, `Poor` matches the option `poor`. |
@@ -343,11 +345,16 @@ An ID belonging to another tenant isn't an error. It simply matches nothing, so 
 
 ### Sorting
 
-The order is fixed: **newest submitted first** (`submittedAt DESC`), with `id DESC` breaking ties. There's no `sort` parameter in the MVP (REQUIREMENTS.md, MVP scope). Each extra sort order would need its own cursor format and its own indexes, and the minimum scope doesn't ask for one.
+The order is fixed for each role, with `id DESC` breaking ties:
+
+- **Reviewers:** newest submitted first (`submittedAt DESC`).
+- **Admins:** newest created first (`createdAt DESC`). Drafts have no `submittedAt`, so the admin's view, which includes them, sorts on a key every report has. `createdAt` never changes, so pages stay stable while reports are edited. `updatedAt` would move an edited report between pages and repeat or skip rows (EC-REV-9). Served by index R10 (DATA_MODEL.md §6).
+
+There's no `sort` parameter in the MVP (REQUIREMENTS.md, MVP scope). Each extra sort order would need its own cursor format and its own indexes, and the minimum scope doesn't ask for one.
 
 ### Cursor
 
-- `nextCursor` is opaque to the client. It's `base64url` of `{"s":"<submittedAt>","i":"<id>"}` taken from the last item on the page, and the server reads it as "rows after this position" (DATA_MODEL.md §8.1).
+- `nextCursor` is opaque to the client. It's `base64url` of `{"s":"<sort key>","i":"<id>"}` taken from the last item on the page (the sort key is `submittedAt` for a reviewer, `createdAt` for an admin), and the server reads it as "rows after this position" (DATA_MODEL.md §8.1).
 - `nextCursor` is `null` on the last page. The server fetches `limit + 1` rows to know whether there's another page, and never counts rows.
 - A cursor only makes sense with the filters it was issued for. When the filters change, the SPA starts again without a cursor.
 - A cursor that can't be decoded or validated gets `422 INVALID_CURSOR`.

@@ -11,7 +11,7 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
 - [ ] **Settle the open consistency fixes** across the documents:
   - RLS is in the MVP; audit partitioning is out and documented as the next step (decided before Phase 2).
   - Check the status **before** the version.
-  - Add an admin list of reports.
+  - Add an admin list of reports. *Settled in Phase 4: the review queue serves admins too, drafts included, sorted by `createdAt` (API.md §7); built in Phase 5.*
   - The other fixes from the consistency review.
 - [ ] **Email the hiring team** about A-15 (status of imported rows) and A-17 (the meaning of "same file"). Build on the assumptions as written until they answer.
 - [ ] Have Docker, Node 24 LTS and an empty GitHub repository ready.
@@ -158,7 +158,7 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
 - **Auth:** login (organisation code → tenant → user, and a dummy hash check when no user is found), logout, me.
 - **Users:** list, directory, add, change role, remove (deactivate and delete the user's sessions), refusing changes to the admin's own account.
 - **Templates:** the read endpoints, plus the `create` and `publishVersion` services (not exposed over HTTP).
-- **Reports:** create, get (with `allowedActions`), the inspector's list, the admin's list of every report including drafts (pending fix 1), save answers, submit, send back, history.
+- **Reports:** create, get (with `allowedActions`), the inspector's list, save answers, submit, send back, history.
 - **Seed** (`packages/db/src/seed.js`), going through the core services so demo data is validated and audited:
   - two tenants, each with an admin, an inspector and a reviewer;
   - the 60-field template v1, then v2.
@@ -251,6 +251,7 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
 
 **Tasks**
 - **The review-queue repository query** (DATA_MODEL.md §8.1):
+  - for reviewers, every status but `draft`, newest submitted first; for admins, every report including drafts, newest created first (API.md §7), with a small migration adding index R10 `(tenant_id, created_at DESC, id DESC)`;
   - filters for status, template, field value, date range, inspector and assignee (`me`);
   - the cursor;
   - fetch `limit + 1` rows, with no count;
@@ -276,7 +277,8 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
   - an empty result is an empty list (EC-REV-11);
   - another tenant's IDs in filters give an empty list (EC-TEN-3);
   - the field filter matches only versions where the field exists (EC-TPL-5);
-  - drafts never appear.
+  - drafts never appear for a reviewer, and `status=draft` from a reviewer gets `422`;
+  - an admin sees drafts, newest created first, and an edit during paging doesn't repeat or skip rows (EC-REV-9).
 - **A removed reviewer's reports** are still found with `assigneeId` (EC-USR-7).
 - **The audit log:** filters work, and inspectors and reviewers get `403`.
 

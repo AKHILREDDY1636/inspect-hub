@@ -478,8 +478,9 @@ Every index starts with `tenant_id`, because every query is scoped to one tenant
 | R7 | `(tenant_id, template_id, submitted_at DESC, id DESC) WHERE status <> 'draft'` | The template filter, and the ordered path for field-value filters on common values |
 | R8 | `(tenant_id, inspector_id, created_at DESC, id DESC)` | An inspector's own list, including drafts. Sorted by `created_at`, which never changes, so the cursor is stable. |
 | R9 | `GIN (answers jsonb_path_ops)` | The field-value filter `answers @> '{"roof_condition":"poor"}'` (A-11) |
+| R10 | `(tenant_id, created_at DESC, id DESC)` | The admin's view of the queue: every report, drafts included, newest created first (API.md §7). R8 needs an inspector, so it can't serve the unfiltered admin view. Added in Phase 5 with that query. |
 
-Those are nine indexes on `reports`. At about 10,000 new reports a day, the extra write cost doesn't matter; a 10,000-row import adds about 90,000 index entries spread over 20 chunks.
+Those are ten indexes on `reports`. At about 10,000 new reports a day, the extra write cost doesn't matter; a 10,000-row import adds about 100,000 index entries spread over 20 chunks.
 
 **Filters combined** (for example status + template + field value): the planner uses the most selective index and filters the rest, or combines bitmap scans (for example R9 with R4). I'm not adding an index for every combination. Section 9 says where that could break.
 
@@ -546,6 +547,7 @@ LIMIT 51;                                            -- page size 50, plus 1 to 
 - **The cursor** is `base64url(JSON.stringify({ s: submittedAt, i: id }))`. The API decodes and validates it with Zod, so a tampered cursor gets `422` (EC-REV-10).
 - **Row comparison** `(submitted_at, id) < (…)` is a single range condition on indexes R3 to R7, because both columns sort the same direction. Page 500 costs the same as page 1.
 - **No rows are skipped or repeated:** `id` breaks ties, and `timestamptz(3)` round-trips exactly through a JavaScript `Date` (EC-REV-9).
+- **The admin's view** has the same shape with three differences: no `status <> 'draft'`, `status = 'draft'` allowed as a filter, and `created_at` in place of `submitted_at` in the cursor condition and the `ORDER BY`. Its unfiltered form is a range scan on R10.
 - **There's no `COUNT(*)`.** If 51 rows come back, the 51st is dropped and `nextCursor` is built from the 50th.
 
 ### 8.2 Saving answers with a version check

@@ -174,8 +174,10 @@ packages/core/src/
     ├── auth/        service.js  (login, loadActor)        repo.js (tenants by code, users by email)
     ├── users/       service.js  (list, directory, add, changeRole, remove)      repo.js
     ├── templates/   service.js  (list, get, getVersion, create, publishVersion) repo.js
+    ├── tenants/     service.js  (provision: a tenant and its first admin, for the seed; A-24) repo.js
     ├── reports/     service.js  (create, get, listMine, saveAnswers, submit, sendBack, history) repo.js
-    ├── review/      service.js  (queue, assign, decide)   repo.js (the review-queue query, DATA_MODEL.md §8.1)
+    ├── review/      service.js  (queue, assign, decide)   repo.js (the review-queue query, DATA_MODEL.md §8.1;
+    │                                                           also the admin's list of every report)
     └── imports/     service.js  (accept, get, list, rows, start, commitChunk, finish, fail, sweep) repo.js
 ```
 
