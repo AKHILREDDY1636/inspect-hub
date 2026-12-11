@@ -1,7 +1,10 @@
-import { createKnex, withTenant } from '@inspecthub/core';
+import { randomUUID } from 'node:crypto';
+import { APP_ROLE_BOSS_OPTIONS, JOBS, createKnex, withTenant } from '@inspecthub/core';
+import { PgBoss } from 'pg-boss';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { testOwnerUrl } from '../../../test/env.js';
+import { testAppUrl, testOwnerUrl } from '../../../test/env.js';
 import { DEMO_TENANTS, seed } from '../src/seed.js';
+import { setup } from '../src/setup.js';
 
 // The only test file that seeds the demo tenants. Its tests run in order: the injected failure
 // first, while db-test (reset for every run) has no demo data yet.
@@ -56,5 +59,60 @@ describe('the demo seed', () => {
     const before = await demoCounts();
     expect(await seed(owner)).toEqual({ seeded: false });
     expect(await demoCounts()).toEqual(before);
+  });
+});
+
+describe('db:setup', () => {
+  async function snapshot() {
+    const count = async (table) => Number((await owner(table).count({ n: '*' }).first()).n);
+    return {
+      demo: await demoCounts(),
+      migrations: await count('knex_migrations'),
+      queues: (await owner.raw('select name from pgboss.queue order by name')).rows,
+    };
+  }
+
+  it('changes nothing when run twice', async () => {
+    const before = await snapshot();
+    expect(await setup(testOwnerUrl)).toEqual({ seeded: false });
+    expect(await setup(testOwnerUrl)).toEqual({ seeded: false });
+    expect(await snapshot()).toEqual(before);
+    expect(before.queues).toEqual([{ name: JOBS.importProcess }, { name: JOBS.importSweep }]);
+  });
+});
+
+describe('pg-boss as the app role', () => {
+  let app;
+
+  beforeAll(() => {
+    app = createKnex(testAppUrl);
+  });
+
+  afterAll(() => app?.destroy());
+
+  it('cannot create tables in the pgboss schema, or schemas at all', async () => {
+    await expect(app.raw('create table pgboss.x (id int)')).rejects.toMatchObject({
+      code: '42501',
+    });
+    await expect(app.raw('create schema x')).rejects.toMatchObject({ code: '42501' });
+  });
+
+  it('starts without migrating, and sends, fetches and completes a job', async () => {
+    const boss = new PgBoss({
+      connectionString: testAppUrl,
+      ...APP_ROLE_BOSS_OPTIONS,
+      supervise: false,
+      schedule: false,
+    });
+    await boss.start();
+    try {
+      const data = { tenantId: randomUUID(), importId: randomUUID() };
+      const id = await boss.send(JOBS.importSweep, data);
+      const [job] = await boss.fetch(JOBS.importSweep);
+      expect(job).toMatchObject({ id, data });
+      await boss.complete(JOBS.importSweep, id);
+    } finally {
+      await boss.stop({ graceful: false });
+    }
   });
 });

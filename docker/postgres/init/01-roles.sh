@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Creates the InspectHub database and its two roles (docs/DATA_MODEL.md §2).
 # The Postgres image runs this once, as the superuser, when the data volume is first created.
-#   inspecthub_owner: runs migrations and seeds; owns the tables; cannot bypass row-level security.
-#   inspecthub_app:   used by the API and the worker; owns only the pgboss schema; cannot bypass RLS.
+#   inspecthub_owner: runs db:setup (migrations, the pg-boss schema, seeds); owns every table and the
+#                     pgboss schema; cannot bypass row-level security.
+#   inspecthub_app:   used by the API and the worker; owns nothing and gets only grants; cannot
+#                     bypass RLS.
 set -euo pipefail
 
 : "${INSPECTHUB_DB:?INSPECTHUB_DB must be set}"
@@ -23,8 +25,4 @@ CREATE DATABASE :"db" OWNER inspecthub_owner;
 
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO inspecthub_app;
-
--- pg-boss creates and migrates its own tables, so the app role owns that schema.
--- It holds job ids and payloads ({ tenantId, importId }), never tenant data.
-CREATE SCHEMA pgboss AUTHORIZATION inspecthub_app;
 SQL

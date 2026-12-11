@@ -8,3 +8,4 @@ export * as auth from './modules/auth/service.js';
 export * as users from './modules/users/service.js';
 export * as templates from './modules/templates/service.js';
 export * as tenants from './modules/tenants/service.js';
+export { APP_ROLE_BOSS_OPTIONS, JOBS, QUEUE_OPTIONS } from './jobs/queue.js';

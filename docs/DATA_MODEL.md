@@ -59,7 +59,7 @@ The app gets two connection strings:
 The app role has no `CREATE` right on the database. pg-boss's own `CREATE SCHEMA IF NOT EXISTS pgboss` fails for it even when the schema already exists, because Postgres checks the database-level right first. So:
 
 - **`db:setup` creates and upgrades `pgboss` as the owner.** It starts pg-boss once with its migrations on, creates the queues, then stops it.
-- **The API and the worker start pg-boss with `migrate: false`.** They never run DDL.
+- **The API and the worker start pg-boss with `migrate: false` and `reindex: false`.** They never run DDL. Checked against pg-boss 12.41: with `migrate: false`, `start()` only checks that the installed schema is current, and skips the background index builder. Besides creating a queue, the one other runtime DDL is maintenance's `REINDEX INDEX CONCURRENTLY` of bloated job indexes, which needs ownership; with `reindex: false`, maintenance still reports the bloat as a warning. The options live in one place, `APP_ROLE_BOSS_OPTIONS` in `packages/core/src/jobs/queue.js`.
 - **The app role gets only what it needs to send, fetch and complete jobs.** The schema holds job IDs and payloads (`{ tenantId, importId }`), never answers or personal data.
 
 ```sql
@@ -77,7 +77,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE inspecthub_owner IN SCHEMA pgboss
   GRANT EXECUTE ON FUNCTIONS TO inspecthub_app;
 ```
 
-A new queue needs DDL, so queues are created only in `db:setup`. The application never creates a queue at runtime.
+Queues are created only in `db:setup`, and the application never creates one at runtime. A plain queue is only a row in `pgboss.queue`, but a partitioned one creates a table, and keeping queue creation in one place keeps the app role's rights simple. Creating an existing queue does nothing, so `db:setup` stays safe to run again.
 
 ### Table grants (in the migrations, run as the owner)
 

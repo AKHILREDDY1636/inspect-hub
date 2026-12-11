@@ -218,8 +218,8 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
   - as the app role, `CREATE TABLE pgboss.x` and `CREATE SCHEMA` both fail, while sending and fetching a job works.
 
 **Checklist** (each item must be ticked before Phase 4 is done)
-- [ ] Remove `CREATE SCHEMA pgboss AUTHORIZATION inspecthub_app` from `docker/postgres/init/01-roles.sh`, so `db:setup` creates the schema as the owner (DATA_MODEL.md §2).
-- [ ] Confirm the name of pg-boss's option for skipping its migrations (`migrate: false` in the docs) against the **installed** pg-boss version, and whether anything besides creating a queue needs DDL at runtime. Update DATA_MODEL.md §2 and this plan if either differs.
+- [x] Remove `CREATE SCHEMA pgboss AUTHORIZATION inspecthub_app` from `docker/postgres/init/01-roles.sh`, so `db:setup` creates the schema as the owner (DATA_MODEL.md §2). Existing local volumes need `docker compose down -v` once.
+- [x] Confirm the name of pg-boss's option for skipping its migrations (`migrate: false` in the docs) against the **installed** pg-boss version, and whether anything besides creating a queue needs DDL at runtime. Update DATA_MODEL.md §2 and this plan if either differs. *Done (pg-boss 12.41): `migrate: false` is right; maintenance's `REINDEX` also needs DDL, so app-role instances add `reindex: false` (DATA_MODEL.md §2).*
 - [ ] Confirm that `cp .env.example .env && docker compose up --build`, from a fresh clone with no `inspecthub:local` image present, builds the image once and **doesn't try to pull it** for `api` (`pull_policy: never`). Check the Compose output for a pull attempt or a "pull access denied" error.
 
 **Done when**

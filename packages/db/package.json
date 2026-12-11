@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "migrate": "knex migrate:latest --knexfile knexfile.js",
-    "migrate:rollback": "knex migrate:rollback --all --knexfile knexfile.js"
+    "migrate:rollback": "knex migrate:rollback --all --knexfile knexfile.js",
+    "setup": "node src/setup.js"
   },
   "dependencies": {
     "@inspecthub/core": "^0.0.0",
