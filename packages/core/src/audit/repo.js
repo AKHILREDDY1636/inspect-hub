@@ -2,7 +2,8 @@ import { assertTenant } from '../db/assertTenant.js';
 
 /**
  * A report's whole history, newest first, with each actor's name, removed users included
- * (EC-AUD-4). Bounded below by the report's creation time, which costs nothing now and lets
+ * (EC-AUD-4). Entries from one transaction share created_at, so seq (insertion order) breaks the
+ * tie and the order is the same on every read. Bounded below by the report's creation time, which costs nothing now and lets
  * Postgres skip older months once the log is partitioned (docs/DATA_MODEL.md §8.5).
  */
 export function reportHistory(ctx, reportId, since) {
@@ -18,7 +19,7 @@ export function reportHistory(ctx, reportId, since) {
     .andWhere('a.createdAt', '>=', since)
     .orderBy([
       { column: 'a.createdAt', order: 'desc' },
-      { column: 'a.id', order: 'desc' },
+      { column: 'a.seq', order: 'desc' },
     ])
     .select([
       'a.id',

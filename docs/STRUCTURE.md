@@ -387,7 +387,8 @@ packages/db/
 │   ├── 20261212090300_imports_and_reports.js       imports, import_files, reports, import_row_results
 │   ├── 20261212090400_audit_log.js                 append-only table, two indexes, triggers (not partitioned)
 │   ├── 20261212090500_rls_and_grants.js            policies, FORCE RLS, grants to inspecthub_app
-│   └── 20261213090000_reports_created_at_index.js  R10, for the admin's queue view
+│   ├── 20261213090000_reports_created_at_index.js  R10, for the admin's queue view
+│   └── 20261213090100_audit_log_seq.js             audit_log.seq: a stable order within a transaction
 ├── src/
 │   ├── setup.js                                   npm run db:setup: migrate:latest → pg-boss schema and queues → grants → seed
 │   ├── pgboss.js                                  Starts pg-boss as the owner, creates the queues, grants inspecthub_app

@@ -1,3 +1,4 @@
+import { recordAuditMany, withTenant } from '@inspecthub/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CSRF, createTestApp } from './helpers.js';
 import {
@@ -139,6 +140,25 @@ describe('GET /api/reports/:id/history', () => {
       reason: null,
       importId: null,
     });
+  });
+
+  it('orders entries written in one transaction by insertion, the same on every read', async () => {
+    const draft = await createDraft(agents.inspector, template.id);
+    // Two entries in one transaction share created_at, as an import's created and submitted do.
+    await withTenant(knex, { tenantId: tenant.id }, (ctx) =>
+      recordAuditMany({ ...ctx, actor: { id: users.inspector.id } }, [
+        { entityType: 'report', entityId: draft.id, action: 'report.draft_edited', changes: {} },
+        { entityType: 'report', entityId: draft.id, action: 'report.submitted', changes: {} },
+      ]),
+    );
+    for (let read = 0; read < 3; read += 1) {
+      const res = await agents.inspector.get(`/api/reports/${draft.id}/history`);
+      expect(res.body.items.map((entry) => entry.action)).toEqual([
+        'report.submitted',
+        'report.draft_edited',
+        'report.created',
+      ]);
+    }
   });
 
   it('is visible to whoever can see the report, and 404 to anyone else', async () => {

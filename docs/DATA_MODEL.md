@@ -410,6 +410,7 @@ CREATE TABLE audit_log (
   reason       text,
   import_id    uuid,                                 -- set on entries written by an import
   request_id   text,                                 -- links the entry to the API log line
+  seq          bigint GENERATED ALWAYS AS IDENTITY,  -- insertion order; breaks created_at ties
   PRIMARY KEY (id),
   FOREIGN KEY (tenant_id) REFERENCES tenants (id),
   FOREIGN KEY (tenant_id, actor_id) REFERENCES users (tenant_id, id),
@@ -420,6 +421,7 @@ CREATE TABLE audit_log (
 ```
 
 - **`report.draft_edited` and `report.edited`** are separate actions, so the database can require a reason for edits after submission (`report.edited`) without requiring one for draft saves.
+- **`seq` orders entries that share `created_at`.** `now()` is the transaction's start time, so every entry one transaction writes (a CSV row's `report.created` and `report.submitted`, say) has the same `created_at`, and the random `id` can't order them. Lists sort by `(created_at, seq)`. Only the database sets it (`GENERATED ALWAYS`); inserting needs no grant on its sequence. Added by migration `20261213090100_audit_log_seq.js`, which rewrites the table without firing the append-only row triggers.
 - **`entity_id` has no foreign key:** it points at different tables depending on `entity_type`. The entities are never deleted, so it can't dangle.
 
 #### Making it append-only
@@ -498,7 +500,7 @@ Those are ten indexes on `reports`. At about 10,000 new reports a day, the extra
 | `imports (tenant_id, status, created_at) WHERE status IN ('queued', 'running')` | The worker's sweep for stuck imports |
 | `import_row_results PRIMARY KEY (import_id, row_number)` | The import summary and per-row errors; resuming after a crash (`max(row_number)`) |
 | `audit_log (tenant_id, entity_type, entity_id, created_at DESC)` | A report's history (FR-AUD-6) |
-| `audit_log (tenant_id, created_at DESC, id DESC)` | The admin's tenant-wide audit log, filtered by time and paged by keyset (FR-AUD-7) |
+| `audit_log (tenant_id, created_at DESC, seq DESC)` | The admin's tenant-wide audit log, filtered by time and paged by keyset on `(created_at, seq)` (FR-AUD-7) |
 | `session_expire_idx (expire)` | `connect-pg-simple` pruning expired sessions |
 
 The audit log keeps only two indexes, so the insert added to every save stays cheap (NFR-PERF-10). The admin's filters on action or user run on top of the time-range index, within a bounded time window.
@@ -707,7 +709,7 @@ SELECT created_at, actor_id, action, changes, reason
 FROM audit_log
 WHERE tenant_id = $1 AND entity_type = 'report' AND entity_id = $2
   AND created_at >= $3                       -- reports.created_at
-ORDER BY created_at DESC;
+ORDER BY created_at DESC, seq DESC;          -- seq: entries from one transaction share created_at
 
 -- Admin's tenant-wide log: a required time window (default: the last 30 days) and keyset pages.
 SELECT id, created_at, actor_id, entity_type, entity_id, action, changes, reason
@@ -716,8 +718,8 @@ WHERE tenant_id = $1
   AND created_at >= $2 AND created_at < $3   -- a bounded range scan on the second audit index
   AND action = $4                            -- optional
   AND actor_id = $5                          -- optional
-  AND (created_at, id) < ($6, $7)            -- cursor
-ORDER BY created_at DESC, id DESC
+  AND (created_at, seq) < ($6, $7)           -- cursor
+ORDER BY created_at DESC, seq DESC
 LIMIT 51;
 ```
 

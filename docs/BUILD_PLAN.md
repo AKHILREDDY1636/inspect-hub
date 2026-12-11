@@ -258,7 +258,8 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
   - join `users` for names;
   - field values converted with `coerceRow`.
 - **Review services and routes:** `assign` (reviewer self-assign; admin assign and reassign) and `decide`, as conditional updates (DATA_MODEL.md §8.3).
-- **`GET /api/audit`:** filters, a required time window of at most 366 days, keyset paging.
+- **Audit order:** a migration adding `audit_log.seq` (`GENERATED ALWAYS AS IDENTITY`), with history and the tenant log ordered by `(created_at, seq)` and the log's index on `(tenant_id, created_at DESC, seq DESC)` (DATA_MODEL.md §5.7). Brought forward from Phase 6, where an import writes two entries per report in one transaction, so the audit cursor is right from the start.
+- **`GET /api/audit`:** filters, a required time window of at most 366 days, keyset paging on `(created_at, seq)`.
 - **Extend the seed** with a handful of reports in every status, in both tenants, through the services. It stays one transaction and idempotent.
 
 **Tests**
