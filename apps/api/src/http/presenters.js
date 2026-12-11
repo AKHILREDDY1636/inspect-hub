@@ -1,3 +1,5 @@
+import { availableActions } from '@inspecthub/domain';
+
 // Service results → response bodies (docs/API.md "Common objects"). Only the listed fields are
 // sent, so a column added later (or a password hash) can never leak by accident.
 
@@ -49,5 +51,36 @@ export function toTemplateVersionDto(version) {
     version: version.version,
     definition: version.definition,
     createdAt: version.createdAt,
+  };
+}
+
+/** ReportSummary: a report without its answers, for lists (docs/API.md "Common objects"). */
+export function toReportSummaryDto(report) {
+  return {
+    id: report.id,
+    reference: report.reference,
+    status: report.status,
+    version: report.version,
+    template: { id: report.templateId, key: report.templateKey, name: report.templateName },
+    templateVersion: report.templateVersion,
+    inspector: userRef(report.inspectorId, report.inspectorName),
+    assignee: userRef(report.assigneeId, report.assigneeName),
+    importId: report.importId,
+    createdAt: report.createdAt,
+    updatedAt: report.updatedAt,
+    submittedAt: report.submittedAt,
+    decidedAt: report.decidedAt,
+  };
+}
+
+/**
+ * Report: the summary plus answers and allowedActions. allowedActions comes from the same
+ * permission table and status machine the server enforces, so the UI only offers what will work.
+ */
+export function toReportDto(report, actor) {
+  return {
+    ...toReportSummaryDto(report),
+    answers: report.answers,
+    allowedActions: availableActions(actor, report),
   };
 }

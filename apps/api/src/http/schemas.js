@@ -1,4 +1,4 @@
-import { ERROR_CODES, NotFoundError, ROLES, ValidationError } from '@inspecthub/domain';
+import { ERROR_CODES, NotFoundError, ROLES, STATUSES, ValidationError } from '@inspecthub/domain';
 import { z } from 'zod';
 
 // Request shapes only (docs/STRUCTURE.md §3). Whether a value is allowed is packages/domain's
@@ -21,6 +21,24 @@ export const userFilters = z.object({
 });
 
 export const roleChange = z.object({ role: z.string() });
+
+export const createReport = z.object({ templateId: z.uuid() });
+
+// The answers' values are checked against the report's template version by validateAnswers.
+export const saveAnswers = z.object({
+  version: z.int().positive(),
+  answers: z.record(z.string(), z.unknown()),
+  reason: z.string().nullable().optional(),
+});
+
+export const submitReport = z.object({ version: z.int().positive() });
+
+export const listPage = z.object({
+  cursor: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+export const myReportsQuery = listPage.extend({ status: z.enum(STATUSES).optional() });
 
 // The field-level code for a Zod issue, from the codes in docs/RULES.md §7.
 function fieldCode(issue) {

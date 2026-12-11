@@ -1,0 +1,51 @@
+import { reports } from '@inspecthub/core';
+import { Router } from 'express';
+import { decodeCursor, encodeCursor } from '../http/cursor.js';
+import { toReportDto, toReportSummaryDto } from '../http/presenters.js';
+import * as schemas from '../http/schemas.js';
+
+export function reportsRoutes(deps) {
+  const router = Router();
+
+  router.post('/', async (req, res) => {
+    const { templateId } = schemas.parseInput(schemas.createReport, req.body);
+    const report = await reports.create(deps, req.actor, { templateId });
+    res.status(201).json(toReportDto(report, req.actor));
+  });
+
+  router.get('/mine', async (req, res) => {
+    const { status, cursor, limit } = schemas.parseQuery(schemas.myReportsQuery, req.query);
+    const after = decodeCursor(cursor);
+    const page = await reports.listMine(deps, req.actor, {
+      status,
+      after: after && { createdAt: after.sortKey, id: after.id },
+      limit,
+    });
+    const last = page.items.at(-1);
+    res.json({
+      items: page.items.map(toReportSummaryDto),
+      nextCursor: page.hasMore ? encodeCursor(last.createdAt, last.id) : null,
+    });
+  });
+
+  router.get('/:id', async (req, res) => {
+    const report = await reports.get(deps, req.actor, schemas.parseId(req.params.id));
+    res.json(toReportDto(report, req.actor));
+  });
+
+  router.put('/:id/answers', async (req, res) => {
+    const id = schemas.parseId(req.params.id);
+    const body = schemas.parseInput(schemas.saveAnswers, req.body);
+    const result = await reports.saveAnswers(deps, req.actor, id, body);
+    res.json({ changed: result.changed, report: toReportDto(result.report, req.actor) });
+  });
+
+  router.post('/:id/submit', async (req, res) => {
+    const id = schemas.parseId(req.params.id);
+    const { version } = schemas.parseInput(schemas.submitReport, req.body);
+    const report = await reports.submit(deps, req.actor, id, { version });
+    res.json(toReportDto(report, req.actor));
+  });
+
+  return router;
+}

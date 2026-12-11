@@ -26,7 +26,7 @@ Each user has exactly one role, in exactly one tenant (A-9). Everything below ha
 | Edit answers | | own | | `draft`: no reason. `submitted`: reason required. Locked in every other status (A-1). |
 | Submit | | own | | Status `draft`; the full validation passes |
 | Send back to draft | ✓ | own | | Status `rejected` (A-2) |
-| See the review queue | ✓ | | ✓ | Non-draft reports only |
+| See the review queue | ✓ | | ✓ | Reviewers: non-draft reports only. Admins: every report, drafts included (API.md §7). |
 | See own reports list | | ✓ | | Includes drafts |
 | Assign to self | | | ✓ | Status `submitted`, nobody assigned |
 | Assign to a reviewer | ✓ | | | Status `submitted`; the target is an active reviewer in the tenant (EC-REV-4) |

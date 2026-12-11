@@ -24,6 +24,7 @@ const ROLE_ACTIONS = {
   'template.read': ['admin', 'inspector', 'reviewer'],
   'template.write': ['admin'],
   'report.create': ['inspector'],
+  'report.listMine': ['inspector'],
   'queue.view': ['admin', 'reviewer'],
   'import.create': ['inspector'],
   'audit.view': ['admin'],
