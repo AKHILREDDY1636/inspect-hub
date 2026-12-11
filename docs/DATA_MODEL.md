@@ -478,7 +478,7 @@ Every index starts with `tenant_id`, because every query is scoped to one tenant
 | R7 | `(tenant_id, template_id, submitted_at DESC, id DESC) WHERE status <> 'draft'` | The template filter, and the ordered path for field-value filters on common values |
 | R8 | `(tenant_id, inspector_id, created_at DESC, id DESC)` | An inspector's own list, including drafts. Sorted by `created_at`, which never changes, so the cursor is stable. |
 | R9 | `GIN (answers jsonb_path_ops)` | The field-value filter `answers @> '{"roof_condition":"poor"}'` (A-11). It indexes every answer of every report; the cost at scale and the next step are in §10. |
-| R10 | `(tenant_id, created_at DESC, id DESC)` | The admin's view of the queue: every report, drafts included, newest created first (API.md §7). R8 needs an inspector, so it can't serve the unfiltered admin view. Added in Phase 5 with that query. |
+| R10 | `(tenant_id, created_at DESC, id DESC)` | The admin's view of the queue: every report, drafts included, newest created first (API.md §7). R8 needs an inspector, so it can't serve the unfiltered admin view. Migration `20261213090000_reports_created_at_index.js`. |
 
 Those are ten indexes on `reports`. At about 10,000 new reports a day, the extra write cost doesn't matter; a 10,000-row import adds about 100,000 index entries spread over 20 chunks.
 
