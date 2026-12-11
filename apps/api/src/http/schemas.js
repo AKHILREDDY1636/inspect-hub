@@ -72,6 +72,15 @@ export const reviewQueueQuery = listPage.extend({
   value: z.string().optional(),
 });
 
+export const importUpload = z.object({ templateId: z.uuid() });
+
+export const importsQuery = listPage;
+
+export const importRowsQuery = listPage.extend({
+  outcome: z.enum(['created', 'failed', 'skipped']).optional(),
+  limit: z.coerce.number().int().min(1).max(500).default(50),
+});
+
 export const auditQuery = listPage.extend({
   from: isoDateShape.optional(),
   to: isoDateShape.optional(),

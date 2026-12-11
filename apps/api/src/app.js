@@ -7,7 +7,8 @@ import { apiRoutes } from './routes/index.js';
 /**
  * Builds the Express app from its dependencies, without listening, so tests drive it with
  * Supertest against the real database.
- * @param deps { knex, sessionStore, config }: knex connects as the app role.
+ * @param deps { knex, sessionStore, boss, config }: knex and boss connect as the app role; boss
+ *        only enqueues (the CSV upload).
  */
 export function createApp(deps) {
   const app = express();

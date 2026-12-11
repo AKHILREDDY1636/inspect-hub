@@ -1,5 +1,6 @@
-import { createKnex } from '@inspecthub/core';
+import { APP_ROLE_BOSS_OPTIONS, createKnex } from '@inspecthub/core';
 import pg from 'pg';
+import { PgBoss } from 'pg-boss';
 import { createApp } from '../src/app.js';
 import { createSessionStore } from '../src/middleware/session.js';
 import { testAppUrl } from '../../../test/env.js';
@@ -16,16 +17,28 @@ export const CSRF = Object.freeze({ 'X-Requested-With': 'InspectHub' });
 
 /**
  * The real app on the db-test database, connected as the app role. `knex` may be replaced, to
- * make the database fail on purpose. Call close() in afterAll.
+ * make the database fail on purpose. With `queue: true`, it also gets a started pg-boss (app role,
+ * enqueue only) and `ready` resolves once it has started. Call close() in afterAll.
  */
-export function createTestApp({ knex = createKnex(testAppUrl) } = {}) {
+export function createTestApp({ knex = createKnex(testAppUrl), queue = false } = {}) {
   const sessionPool = new pg.Pool({ connectionString: testAppUrl, max: 2 });
   const sessionStore = createSessionStore(sessionPool, { pruneIntervalSeconds: false });
-  const app = createApp({ knex, sessionStore, config: TEST_CONFIG });
+  const boss = queue
+    ? new PgBoss({
+        connectionString: testAppUrl,
+        ...APP_ROLE_BOSS_OPTIONS,
+        supervise: false,
+        schedule: false,
+      })
+    : null;
+  const app = createApp({ knex, sessionStore, boss, config: TEST_CONFIG });
   return {
     app,
     knex,
+    boss,
+    ready: boss ? boss.start() : Promise.resolve(),
     async close() {
+      await boss?.stop({ graceful: false });
       await Promise.all([knex.destroy(), sessionPool.end()]);
     },
   };

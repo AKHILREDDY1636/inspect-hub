@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { can, reportListScope } from './permissions.js';
+import { can, importListScope, reportListScope } from './permissions.js';
 
 const admin = { id: 'admin-1', role: 'admin' };
 const inspector = { id: 'inspector-1', role: 'inspector' };
@@ -33,6 +33,9 @@ describe('actions that depend only on the role', () => {
     ['queue.view', inspector, FORBIDDEN],
     ['import.create', inspector, ALLOWED],
     ['import.create', reviewer, FORBIDDEN],
+    ['import.list', admin, ALLOWED],
+    ['import.list', inspector, ALLOWED],
+    ['import.list', reviewer, FORBIDDEN],
     ['audit.view', admin, ALLOWED],
     ['audit.view', reviewer, FORBIDDEN],
   ])('%s by %o', (action, actor, expected) => {
@@ -112,4 +115,11 @@ it.each([
   [reviewer, { excludeDrafts: true }],
 ])('list scope for %o', (actor, expected) => {
   expect(reportListScope(actor)).toEqual(expected);
+});
+
+describe('importListScope', () => {
+  it('gives an admin the whole tenant and an inspector their own uploads', () => {
+    expect(importListScope(admin)).toEqual({ all: true });
+    expect(importListScope(inspector)).toEqual({ uploadedBy: 'inspector-1' });
+  });
 });

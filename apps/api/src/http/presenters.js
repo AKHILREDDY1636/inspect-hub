@@ -99,3 +99,35 @@ export function toAuditEntryDto(entry) {
     importId: entry.importId,
   };
 }
+
+/** Import and ImportSummary (docs/API.md §8): the same object. */
+export function toImportDto(found) {
+  return {
+    id: found.id,
+    fileName: found.fileName,
+    status: found.status,
+    template: { id: found.templateId, name: found.templateName },
+    templateVersion: found.templateVersion,
+    uploadedBy: userRef(found.uploadedBy, found.uploadedByName),
+    totalRows: found.totalRows,
+    processedRows: found.processedRows,
+    createdCount: found.createdCount,
+    failedCount: found.failedCount,
+    skippedCount: found.skippedCount,
+    error: found.error,
+    createdAt: found.createdAt,
+    startedAt: found.startedAt,
+    finishedAt: found.finishedAt,
+  };
+}
+
+/** One row's result: its outcome, the report it created, or its errors. */
+export function toImportRowDto(row) {
+  return {
+    rowNumber: row.rowNumber,
+    outcome: row.outcome,
+    reference: row.reference,
+    reportId: row.reportId,
+    errors: row.errors,
+  };
+}

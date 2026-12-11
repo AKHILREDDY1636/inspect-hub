@@ -375,14 +375,16 @@ The SPA polls this endpoint every 15 seconds, and whenever the window regains fo
 - **What happens in the request:**
   1. The file is read and checked: encoding, the header, at most 10,000 data rows.
   2. In one transaction: the import is stored with the template's latest version pinned, the file is stored, and an `import.created` audit entry is written.
-  3. The job is enqueued, and the API answers straight away. Rows are processed later by the worker.
+  3. The job is enqueued, and the API answers straight away. Rows are processed later by the worker. If enqueuing fails after the commit, the request fails, and the sweep queues the import within a few minutes (DATA_MODEL.md §8.6).
 - **Response:** `202 { "importId": "…", "status": "queued", "totalRows": 1234 }`.
+- **The same file again** (identical bytes, same template, and the earlier import didn't fail; A-17, EC-BLK-9): `200 { "importId": "<the earlier import>", "status": "…", "totalRows": 1234, "existingImport": true }`. Nothing is created, queued or audited, also when both uploads arrive at once. The file name doesn't matter, only the content.
 - **Errors**, all returned before any import is created:
   - `403 FORBIDDEN` for any role other than inspector;
-  - `413 PAYLOAD_TOO_LARGE`;
-  - `422 INVALID_FILE` (EC-BLK-2);
+  - `413 PAYLOAD_TOO_LARGE`, with `limitBytes`;
+  - `422 VALIDATION_FAILED` without a `file` or a `templateId`;
+  - `422 INVALID_FILE` (EC-BLK-2), including a file the parser can't get through, such as a quote that never closes, naming the line (EC-BLK-6);
   - `422 INVALID_CSV_HEADER`, with `problems` (EC-BLK-1);
-  - `422 TOO_MANY_ROWS` (EC-BLK-3);
+  - `422 TOO_MANY_ROWS`, with `limit` and `found` (EC-BLK-3);
   - `422 INVALID_REFERENCE` if the template isn't in this tenant.
 - **Audit:** `import.created`. While the worker runs, it writes `report.created` and `report.submitted` for each created row, and then `import.completed` or `import.failed` (RULES.md §6).
 

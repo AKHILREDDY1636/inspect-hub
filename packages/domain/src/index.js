@@ -1,7 +1,8 @@
 // Public API of @inspecthub/domain: the business rules shared by the web app, the API and the worker.
 export * from './constants.js';
 export * from './errors.js';
-export { can, reportListScope } from './permissions.js';
+export { can, importListScope, reportListScope } from './permissions.js';
+export { planImportUpload } from './importFile.js';
 export {
   REPORT_ACTIONS,
   TRANSITIONS,

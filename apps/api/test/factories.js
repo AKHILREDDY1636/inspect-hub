@@ -128,3 +128,37 @@ export function auditEntries(knex, tenantId, entityId) {
       .select('actorId', 'action', 'changes', 'reason'),
   );
 }
+
+/** The required columns of the demo template, after `reference`: a header that passes. */
+export const IMPORT_COLUMNS = ['reference', ...Object.keys(sampleAnswers())];
+
+const cell = (value) => {
+  if (value === undefined || value === null) return '';
+  if (typeof value === 'boolean') return value ? 'yes' : 'no';
+  const text = String(value);
+  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+};
+
+/**
+ * A CSV for the demo template: one row per entry, each { reference, …answers }, with complete
+ * sample answers underneath. `columns` defaults to IMPORT_COLUMNS. → a Buffer
+ */
+export function importCsv(rows, { columns = IMPORT_COLUMNS, eol = '\n' } = {}) {
+  const lines = [
+    columns.join(','),
+    ...rows.map((row) => {
+      const values = { ...sampleAnswers(), ...row };
+      return columns.map((column) => cell(values[column])).join(',');
+    }),
+  ];
+  return Buffer.from(lines.join(eol) + eol);
+}
+
+/** Uploads a CSV as the signed-in inspector `agent`. → the Supertest response */
+export function upload(agent, templateId, content, fileName = 'reports.csv') {
+  return agent
+    .post('/api/imports')
+    .set(CSRF)
+    .field('templateId', templateId)
+    .attach('file', content, fileName);
+}

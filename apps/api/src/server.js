@@ -10,7 +10,7 @@ const knex = createKnex(config.databaseUrl);
 const sessionPool = new pg.Pool({ connectionString: config.databaseUrl, max: 5 });
 const sessionStore = createSessionStore(sessionPool);
 
-// The API only enqueues jobs (the CSV upload, Phase 6), so it doesn't supervise or schedule.
+// The API only enqueues jobs (the CSV upload), so it doesn't supervise or schedule.
 // Starting it checks that db:setup has installed the current pg-boss schema.
 const boss = new PgBoss({
   connectionString: config.databaseUrl,
@@ -21,7 +21,7 @@ const boss = new PgBoss({
 boss.on('error', (error) => console.error('pg-boss error', error));
 await boss.start();
 
-const app = createApp({ knex, sessionStore, config });
+const app = createApp({ knex, sessionStore, boss, config });
 const server = app.listen(config.port);
 
 async function shutdown() {

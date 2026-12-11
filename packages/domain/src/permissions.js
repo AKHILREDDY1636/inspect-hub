@@ -27,6 +27,7 @@ const ROLE_ACTIONS = {
   'report.listMine': ['inspector'],
   'queue.view': ['admin', 'reviewer'],
   'import.create': ['inspector'],
+  'import.list': ['admin', 'inspector'],
   'audit.view': ['admin'],
 };
 
@@ -67,6 +68,11 @@ export function can(actor, action, resource, options) {
   }
 
   throw new Error(`Unknown permission action: ${action}`);
+}
+
+/** Which imports a list may contain: an admin's whole tenant, or an inspector's own uploads. */
+export function importListScope(actor) {
+  return actor.role === 'admin' ? { all: true } : { uploadedBy: actor.id };
 }
 
 /** What a list of reports may contain for this actor, for the list queries to apply. */
