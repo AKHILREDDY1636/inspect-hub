@@ -37,6 +37,11 @@ export const LIMITS = Object.freeze({
   TEXT_DEFAULT_MAX_LENGTH: 2000,
   REASON_MAX_LENGTH: 1000,
   REFERENCE_MAX_LENGTH: 100,
+  // Users (A-23; the CHECKs on users.email and users.display_name).
+  PASSWORD_MIN_LENGTH: 12,
+  PASSWORD_MAX_LENGTH: 200,
+  EMAIL_MAX_LENGTH: 320,
+  DISPLAY_NAME_MAX_LENGTH: 200,
   MAX_CSV_ROWS: 10000,
 });
 

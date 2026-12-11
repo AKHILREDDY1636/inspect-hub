@@ -1,10 +1,12 @@
 import express, { Router } from 'express';
 import { notFound } from '../middleware/errorHandler.js';
 import { loadUser } from '../middleware/loadUser.js';
+import { requireAuth } from '../middleware/requireAuth.js';
 import { requireCsrfHeader } from '../middleware/requireCsrfHeader.js';
 import { sessionMiddleware } from '../middleware/session.js';
 import { authRoutes } from './auth.routes.js';
 import { healthRoutes } from './health.routes.js';
+import { usersRoutes } from './users.routes.js';
 
 // JSON bodies up to 2 MiB (docs/API.md §1): a 150-field report at the text limits fits.
 const JSON_LIMIT = '2mb';
@@ -28,6 +30,7 @@ export function apiRoutes(deps) {
   );
   router.use(loadUser(deps));
   router.use('/auth', authRoutes(deps));
+  router.use('/users', requireAuth, usersRoutes(deps));
   router.use(notFound);
   return router;
 }

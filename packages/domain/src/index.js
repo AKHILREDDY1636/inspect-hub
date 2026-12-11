@@ -16,6 +16,7 @@ export {
   normalizeOrganisationCode,
   planRemoval,
   planRoleChange,
+  validateNewUser,
 } from './userRules.js';
 export { isIsoDate } from './dates.js';
 export { listFields, validateDefinition } from './templateDefinition.js';

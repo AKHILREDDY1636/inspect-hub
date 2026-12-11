@@ -4,6 +4,7 @@ import {
   normalizeOrganisationCode,
   planRemoval,
   planRoleChange,
+  validateNewUser,
 } from './userRules.js';
 
 const admin = { id: 'admin-1', role: 'admin', active: true };
@@ -68,5 +69,55 @@ describe('sign-in normalisation', () => {
   it('ignores case and surrounding spaces in emails and organisation codes (A-20)', () => {
     expect(normalizeEmail('  Ana@Acme.TEST ')).toBe('ana@acme.test');
     expect(normalizeOrganisationCode(' ACME ')).toBe('acme');
+  });
+});
+
+describe('validateNewUser', () => {
+  const valid = {
+    email: ' Rui@Example.TEST ',
+    displayName: ' Rui Reviewer ',
+    role: 'reviewer',
+    temporaryPassword: 'twelve chars',
+  };
+
+  it('normalises the email to lower case and trims the name', () => {
+    expect(validateNewUser(valid)).toEqual({
+      email: 'rui@example.test',
+      displayName: 'Rui Reviewer',
+      role: 'reviewer',
+      temporaryPassword: 'twelve chars',
+    });
+  });
+
+  it('needs a temporary password of at least 12 characters (A-23)', () => {
+    expect(() => validateNewUser({ ...valid, temporaryPassword: 'eleven char' })).toThrow(
+      expect.objectContaining({
+        code: 'VALIDATION_FAILED',
+        details: {
+          fields: [
+            {
+              field: 'temporaryPassword',
+              code: 'BELOW_MIN',
+              message: 'Must be at least 12 characters.',
+            },
+          ],
+        },
+      }),
+    );
+  });
+
+  it('lists every problem at once', () => {
+    let error;
+    try {
+      validateNewUser({ email: 'not-an-email', displayName: '  ', role: 'owner' });
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error.details.fields.map(({ field, code }) => [field, code])).toEqual([
+      ['email', 'INVALID_TYPE'],
+      ['displayName', 'REQUIRED'],
+      ['role', 'INVALID_OPTION'],
+      ['temporaryPassword', 'REQUIRED'],
+    ]);
   });
 });

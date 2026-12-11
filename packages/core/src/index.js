@@ -5,3 +5,4 @@ export { mapPgErrors, translatePgError } from './db/pgErrors.js';
 export { recordAudit, recordAuditMany } from './audit/record.js';
 export { hashPassword } from './modules/auth/password.js';
 export * as auth from './modules/auth/service.js';
+export * as users from './modules/users/service.js';

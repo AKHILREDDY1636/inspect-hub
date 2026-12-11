@@ -1,4 +1,5 @@
-import { ROLES } from './constants.js';
+import { z } from 'zod';
+import { LIMITS, ROLES } from './constants.js';
 import { ConflictError, ERROR_CODES, ValidationError } from './errors.js';
 
 // Rules for changing users (docs/RULES.md §1, A-24). Whether the actor may manage users at all is
@@ -43,4 +44,49 @@ export function normalizeEmail(raw) {
 /** Organisation codes are lower case (the CHECK on tenants.code); sign-in ignores case. */
 export function normalizeOrganisationCode(raw) {
   return raw.trim().toLowerCase();
+}
+
+const text = (field) => z.string({ error: `${field} must be text.` }).trim();
+
+const newUserSchema = z.object({
+  email: text('Email')
+    .toLowerCase()
+    .max(LIMITS.EMAIL_MAX_LENGTH, `Must be at most ${LIMITS.EMAIL_MAX_LENGTH} characters.`)
+    .regex(/^[^\s@]+@[^\s@]+$/, 'Must be an email address.'),
+  displayName: text('Name')
+    .min(1, 'Name is required.')
+    .max(
+      LIMITS.DISPLAY_NAME_MAX_LENGTH,
+      `Must be at most ${LIMITS.DISPLAY_NAME_MAX_LENGTH} characters.`,
+    ),
+  role: z.enum(ROLES, { error: `Must be one of: ${ROLES.join(', ')}.` }),
+  temporaryPassword: z
+    .string({ error: 'Password must be text.' })
+    .min(LIMITS.PASSWORD_MIN_LENGTH, `Must be at least ${LIMITS.PASSWORD_MIN_LENGTH} characters.`)
+    .max(LIMITS.PASSWORD_MAX_LENGTH, `Must be at most ${LIMITS.PASSWORD_MAX_LENGTH} characters.`),
+});
+
+function newUserCode(issue) {
+  if (issue.code === 'invalid_type') return issue.input === undefined ? 'REQUIRED' : 'INVALID_TYPE';
+  if (issue.code === 'too_small') return issue.path[0] === 'displayName' ? 'REQUIRED' : 'BELOW_MIN';
+  if (issue.code === 'too_big') return 'TOO_LONG';
+  if (issue.code === 'invalid_value') return 'INVALID_OPTION';
+  return 'INVALID_TYPE';
+}
+
+/**
+ * Checks an admin's new user (FR-USR-4, A-23): an email (stored in lower case), a name, a role and
+ * a temporary password of at least 12 characters. Lists every problem at once.
+ * → { email, displayName, role, temporaryPassword }, normalised
+ */
+export function validateNewUser(input) {
+  const parsed = newUserSchema.safeParse(input, { reportInput: true });
+  if (parsed.success) return parsed.data;
+  throw ValidationError.fields(
+    parsed.error.issues.map((issue) => ({
+      field: issue.path.join('.'),
+      code: newUserCode(issue),
+      message: issue.message,
+    })),
+  );
 }

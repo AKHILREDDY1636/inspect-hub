@@ -1,4 +1,4 @@
-import { ValidationError } from '@inspecthub/domain';
+import { ERROR_CODES, NotFoundError, ROLES, ValidationError } from '@inspecthub/domain';
 import { z } from 'zod';
 
 // Request shapes only (docs/STRUCTURE.md §3). Whether a value is allowed is packages/domain's
@@ -12,6 +12,16 @@ export const login = z.object({
   password: z.string().min(1),
 });
 
+export const userFilters = z.object({
+  role: z.enum(ROLES).optional(),
+  active: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
+});
+
+export const roleChange = z.object({ role: z.string() });
+
 // The field-level code for a Zod issue, from the codes in docs/RULES.md §7.
 function fieldCode(issue) {
   if (issue.code === 'invalid_type' && issue.input === undefined) return 'REQUIRED';
@@ -21,15 +31,35 @@ function fieldCode(issue) {
   return 'INVALID_TYPE';
 }
 
-/** Parses a body or query with `schema`; a mismatch is 422 VALIDATION_FAILED listing each field. */
+function fieldsOf(error) {
+  return error.issues.map((issue) => ({
+    field: issue.path.join('.'),
+    code: fieldCode(issue),
+    message: issue.message,
+  }));
+}
+
+/** Parses a body with `schema`; a mismatch is 422 VALIDATION_FAILED listing each field. */
 export function parseInput(schema, input) {
   const parsed = schema.safeParse(input ?? {}, { reportInput: true });
   if (parsed.success) return parsed.data;
-  throw ValidationError.fields(
-    parsed.error.issues.map((issue) => ({
-      field: issue.path.join('.'),
-      code: fieldCode(issue),
-      message: issue.message,
-    })),
-  );
+  throw ValidationError.fields(fieldsOf(parsed.error));
+}
+
+/** Parses a query string with `schema`; a mismatch is 422 INVALID_FILTER listing each field. */
+export function parseQuery(schema, query) {
+  const parsed = schema.safeParse(query, { reportInput: true });
+  if (parsed.success) return parsed.data;
+  throw new ValidationError(ERROR_CODES.INVALID_FILTER, 'Some filters are not valid.', {
+    fields: fieldsOf(parsed.error),
+  });
+}
+
+/**
+ * An ID from the URL. One that isn't a UUID can't name anything, so it is 404 like any other
+ * missing record, rather than reaching Postgres as a cast error.
+ */
+export function parseId(raw) {
+  if (!z.uuid().safeParse(raw).success) throw new NotFoundError();
+  return raw;
 }
