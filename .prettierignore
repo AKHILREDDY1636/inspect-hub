@@ -1,0 +1,7 @@
+node_modules
+coverage
+dist
+docs
+ai
+*.md
+package-lock.json

@@ -25,7 +25,7 @@ Where code lives, what each layer may do, and the conventions for naming and tes
 ├── docker-compose.yml       db, api, worker
 ├── Dockerfile               One image; the api and worker containers use different start commands
 ├── package.json             npm workspaces, shared scripts
-├── vitest.workspace.js
+├── vitest.config.js         One Vitest project per workspace (test.projects)
 ├── eslint.config.js         Includes the import-boundary rules (§1.1)
 ├── .env.example
 └── README.md
