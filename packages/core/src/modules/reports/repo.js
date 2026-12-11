@@ -2,7 +2,7 @@ import { assertTenant } from '../../db/assertTenant.js';
 
 // A report with what its response needs: the template's key and name, the version number it is
 // pinned to, and the inspector's and assignee's names (docs/API.md "Report").
-const SUMMARY_COLUMNS = [
+export const SUMMARY_COLUMNS = [
   'r.id',
   'r.reference',
   'r.status',
@@ -23,7 +23,8 @@ const SUMMARY_COLUMNS = [
   'r.decidedAt',
 ];
 
-function reports(ctx) {
+/** Reports in the tenant, joined for their summary. Other modules' list queries start here. */
+export function reports(ctx) {
   return ctx
     .trx('reports as r')
     .join('templates as t', 't.id', 'r.templateId')

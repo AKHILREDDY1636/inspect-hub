@@ -18,7 +18,8 @@ export {
   planRoleChange,
   validateNewUser,
 } from './userRules.js';
-export { isIsoDate } from './dates.js';
+export { isIsoDate, startOfNextDay } from './dates.js';
+export { QUEUE_VIEWS, planQueue, queueView } from './queueFilters.js';
 export {
   assertValidDefinition,
   listFields,

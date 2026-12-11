@@ -11,3 +11,10 @@ export function isIsoDate(value) {
     date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
   );
 }
+
+/** The start (00:00 UTC) of the day after a YYYY-MM-DD date, as an ISO timestamp. */
+export function startOfNextDay(isoDate) {
+  const date = new Date(`${isoDate}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString();
+}

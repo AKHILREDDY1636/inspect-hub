@@ -42,6 +42,18 @@ export const listPage = z.object({
 
 export const myReportsQuery = listPage.extend({ status: z.enum(STATUSES).optional() });
 
+// Dates are checked as real calendar dates by the domain; here only their shape.
+const isoDateShape = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be a date written YYYY-MM-DD.');
+
+export const reviewQueueQuery = listPage.extend({
+  status: z.enum(STATUSES).optional(),
+  templateId: z.uuid().optional(),
+  inspectorId: z.uuid().optional(),
+  assigneeId: z.union([z.literal('me'), z.uuid()]).optional(),
+  submittedFrom: isoDateShape.optional(),
+  submittedTo: isoDateShape.optional(),
+});
+
 // The field-level code for a Zod issue, from the codes in docs/RULES.md §7.
 function fieldCode(issue) {
   if (issue.code === 'invalid_type' && issue.input === undefined) return 'REQUIRED';

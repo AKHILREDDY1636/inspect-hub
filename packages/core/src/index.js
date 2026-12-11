@@ -10,3 +10,4 @@ export * as templates from './modules/templates/service.js';
 export * as tenants from './modules/tenants/service.js';
 export { APP_ROLE_BOSS_OPTIONS, JOBS, QUEUE_OPTIONS } from './jobs/queue.js';
 export * as reports from './modules/reports/service.js';
+export * as review from './modules/review/service.js';

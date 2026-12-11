@@ -1,6 +1,6 @@
 import { reports } from '@inspecthub/core';
 import { Router } from 'express';
-import { decodeCursor, encodeCursor } from '../http/cursor.js';
+import { CURSOR_KINDS, decodeCursor, encodeCursor } from '../http/cursor.js';
 import { toAuditEntryDto, toReportDto, toReportSummaryDto } from '../http/presenters.js';
 import * as schemas from '../http/schemas.js';
 
@@ -15,7 +15,7 @@ export function reportsRoutes(deps) {
 
   router.get('/mine', async (req, res) => {
     const { status, cursor, limit } = schemas.parseQuery(schemas.myReportsQuery, req.query);
-    const after = decodeCursor(cursor);
+    const after = decodeCursor(cursor, [CURSOR_KINDS.myReports]);
     const page = await reports.listMine(deps, req.actor, {
       status,
       after: after && { createdAt: after.sortKey, id: after.id },
@@ -24,7 +24,9 @@ export function reportsRoutes(deps) {
     const last = page.items.at(-1);
     res.json({
       items: page.items.map(toReportSummaryDto),
-      nextCursor: page.hasMore ? encodeCursor(last.createdAt, last.id) : null,
+      nextCursor: page.hasMore
+        ? encodeCursor(CURSOR_KINDS.myReports, last.createdAt, last.id)
+        : null,
     });
   });
 
