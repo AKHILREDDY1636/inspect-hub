@@ -143,3 +143,36 @@ export const propertyInspectionV2Definition = Object.freeze({
       : section,
   ),
 });
+
+// A value that passes each field's rules, by type.
+function sampleValue(field) {
+  const rules = field.rules ?? {};
+  switch (field.type) {
+    case 'text':
+      return 'Checked';
+    case 'number':
+      return rules.min ?? 1;
+    case 'date':
+      return '2026-11-30';
+    case 'select':
+      return rules.options[0];
+    default:
+      return true;
+  }
+}
+
+/**
+ * Answers for every required field of the demo template (v1 and v2 alike), enough to submit,
+ * with `overrides` on top. Shared by the tests and the seed.
+ */
+export function sampleAnswers(overrides = {}) {
+  return {
+    ...Object.fromEntries(
+      propertyInspection.definition.sections
+        .flatMap((section) => section.fields)
+        .filter((field) => field.required)
+        .map((field) => [field.key, sampleValue(field)]),
+    ),
+    ...overrides,
+  };
+}

@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { createKnex, hashPassword, templates, withTenant } from '@inspecthub/core';
-import { propertyInspection, propertyInspectionV2Definition } from '@inspecthub/domain/fixtures';
+import {
+  propertyInspection,
+  propertyInspectionV2Definition,
+  sampleAnswers,
+} from '@inspecthub/domain/fixtures';
 import request from 'supertest';
 import { testOwnerUrl } from '../../../test/env.js';
 import { CSRF } from './helpers.js';
@@ -70,32 +74,8 @@ export async function signIn(app, tenant, user) {
   return agent;
 }
 
-// A value that passes each field's rules, by type.
-function validValue(field) {
-  const rules = field.rules ?? {};
-  switch (field.type) {
-    case 'text':
-      return 'Checked';
-    case 'number':
-      return rules.min ?? 1;
-    case 'date':
-      return '2026-11-30';
-    case 'select':
-      return rules.options[0];
-    default:
-      return true;
-  }
-}
-
 /** Answers for every required field of the demo template: enough to submit. */
-export function completeAnswers() {
-  return Object.fromEntries(
-    propertyInspection.definition.sections
-      .flatMap((section) => section.fields)
-      .filter((field) => field.required)
-      .map((field) => [field.key, validValue(field)]),
-  );
-}
+export const completeAnswers = () => sampleAnswers();
 
 /** Creates a draft through the API as the signed-in inspector `agent`. → the Report body */
 export async function createDraft(agent, templateId) {

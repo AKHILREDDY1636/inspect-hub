@@ -30,6 +30,11 @@ async function demoCounts() {
         templates: await count('templates'),
         templateVersions: await count('templateVersions'),
         auditLog: await count('auditLog'),
+        reportsByStatus: Object.fromEntries(
+          (await trx('reports').groupBy('status').select('status').count({ n: '*' })).map(
+            ({ status, n }) => [status, Number(n)],
+          ),
+        ),
       };
     });
   }
@@ -49,9 +54,17 @@ describe('the demo seed', () => {
     expect(await demoCounts()).toEqual({});
   });
 
-  it('creates both tenants with three users and the template at v1 and v2, each audited', async () => {
+  it('creates both tenants with users, the template at v1 and v2, and reports in every status, each audited', async () => {
     expect(await seed(owner)).toEqual({ seeded: true });
-    const expected = { users: 3, templates: 1, templateVersions: 2, auditLog: 5 };
+    // Audit: 3 user.added, template created and versioned, then per report: created and edited,
+    // plus submitted (6 reports), assigned (3) and approved or rejected (2): 5 + 14 + 6 + 3 + 2.
+    const expected = {
+      users: 3,
+      templates: 1,
+      templateVersions: 2,
+      auditLog: 30,
+      reportsByStatus: { draft: 1, submitted: 3, in_review: 1, approved: 1, rejected: 1 },
+    };
     expect(await demoCounts()).toEqual({ acme: expected, globex: expected });
   });
 
