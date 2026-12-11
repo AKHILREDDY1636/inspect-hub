@@ -2,3 +2,12 @@
 export * from './constants.js';
 export * from './errors.js';
 export { can, reportListScope } from './permissions.js';
+export {
+  REPORT_ACTIONS,
+  TRANSITIONS,
+  assertVersion,
+  planAssignment,
+  planTransition,
+} from './statusMachine.js';
+export { normalizeReason } from './reason.js';
+export { availableActions } from './reportActions.js';
