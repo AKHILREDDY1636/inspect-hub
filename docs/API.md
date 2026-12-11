@@ -257,7 +257,7 @@ These aren't repeated for each endpoint:
 - **Errors:**
   - `404`;
   - `403 FORBIDDEN` for an inspector, or for a reviewer sending `assigneeId`;
-  - `409 ALREADY_ASSIGNED`, with `assigneeId`, if someone else took it first (EC-REV-1, EC-REV-2);
+  - `409 ALREADY_ASSIGNED`, with `assigneeId`, if someone else took it first (EC-REV-1, EC-REV-2). That includes an admin assigning a `submitted` report that a reviewer claimed a moment earlier: the admin's request never turns into a silent reassignment;
   - `409 INVALID_TRANSITION`, with `currentStatus`, for any other status (EC-REV-3);
   - `422 INVALID_REFERENCE` if the assignee isn't an active reviewer in this tenant (EC-REV-4, EC-TEN-2).
 - **Audit:** `report.assigned`, or `report.reassigned` when the report was already `in_review` (EC-REV-5). Reassigning to the current assignee changes nothing, writes no audit entry, and returns the unchanged report.
@@ -269,6 +269,7 @@ These aren't repeated for each endpoint:
 - **Errors:**
   - `404`;
   - `403 FORBIDDEN` if the caller isn't the assigned reviewer, including one just reassigned away (EC-REV-6);
+    Permission is checked before the status (RULES.md §2), so a reviewer deciding a `submitted` report nobody is assigned to gets `403`, not `409`.
   - `409 INVALID_TRANSITION` if the report isn't `in_review`, including a second decision (EC-REV-8);
   - `422 REASON_REQUIRED` (EC-REV-7);
   - `422 VALIDATION_FAILED` if `decision` is invalid.
@@ -341,7 +342,7 @@ GET /api/review-queue?status=submitted&templateId=6f1c…&field=roof_condition&v
 - an unknown `status`;
 - an ID that isn't a UUID.
 
-An ID belonging to another tenant isn't an error. It simply matches nothing, so the list comes back empty (EC-TEN-3).
+An ID belonging to another tenant isn't an error. It simply matches nothing, so the list comes back empty (EC-TEN-3). That includes a `templateId` from another tenant with a field filter: the field can't be checked against a template the caller can't see, so the list is empty rather than `422`.
 
 ### Sorting
 
@@ -354,7 +355,7 @@ There's no `sort` parameter in the MVP (REQUIREMENTS.md, MVP scope). Each extra 
 
 ### Cursor
 
-- `nextCursor` is opaque to the client. It's `base64url` of `{"s":"<sort key>","i":"<id>"}` taken from the last item on the page (the sort key is `submittedAt` for a reviewer, `createdAt` for an admin), and the server reads it as "rows after this position" (DATA_MODEL.md §8.1).
+- `nextCursor` is opaque to the client. It's `base64url` of `{"k":"<view>","s":"<sort key>","i":"<id>"}` taken from the last item on the page, and the server reads it as "rows after this position" (DATA_MODEL.md §8.1). The view `k` is `s` for a reviewer's view (sorted on `submittedAt`) and `c` for an admin's (sorted on `createdAt`), so a cursor used in the other view is refused instead of giving a silently wrong page.
 - `nextCursor` is `null` on the last page. The server fetches `limit + 1` rows to know whether there's another page, and never counts rows.
 - A cursor only makes sense with the filters it was issued for. When the filters change, the SPA starts again without a cursor.
 - A cursor that can't be decoded or validated gets `422 INVALID_CURSOR`.

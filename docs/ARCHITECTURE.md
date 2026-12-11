@@ -166,6 +166,7 @@ Each decision lists the options, the choice, why it was made, and when we'd chan
 - **Options:** a GIN index with `@>` (containment); an expression index for each field; a side table of filterable values.
 - **Choice:** a GIN index (`jsonb_path_ops`) on `answers`, queried with `answers @> '{"roof_condition":"poor"}'`, together with the B-tree index on tenant, status and date.
 - **Why:** one index covers every field of every template, with no per-field DDL. That suits templates defined per tenant. It answers equality questions, which is what the MVP filter needs (A-11). The validator normalises types before every write, so `@>` matches reliably: numbers as JSON numbers, yes/no as booleans, dates as ISO strings.
+- **What it costs:** the index covers every answer, about 80M entries at 1M reports, and each save rewrites a report's entries (DATA_MODEL.md §10). The first step to cut that is a `filter_values` column holding only the fields marked filterable, with the GIN index on it instead.
 - **When I'd change it:** when range filters on numbers or dates are needed ("score < 3"), or when an equality filter on a very common value becomes slow. Then I'd add a side table, `(tenant_id, template_id, field_key, value_num, value_date, value_text, report_id)`, with B-tree indexes. It would be filled only for fields marked filterable, in the same transaction as the report.
 
 ### 3.6 Tenant isolation

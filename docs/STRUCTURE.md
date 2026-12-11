@@ -167,7 +167,8 @@ packages/core/src/
 │   └── pgErrors.js           23505, 23503, 23514 and 42501 → typed errors (RULES.md §7); added in Phase 4
 ├── audit/
 │   ├── record.js             recordAudit(ctx, entry) and recordAuditMany(ctx, entries)
-│   └── repo.js               Insert, report history, tenant-wide log query
+│   ├── repo.js               Report history, tenant-wide log query
+│   └── service.js            list: the admin's tenant-wide audit log (GET /api/audit)
 ├── jobs/
 │   └── queue.js              JOBS = { importProcess, importSweep }; enqueueImport(boss, ids)
 └── modules/

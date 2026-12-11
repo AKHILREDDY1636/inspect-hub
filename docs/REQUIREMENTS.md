@@ -237,7 +237,7 @@ These answer questions the brief leaves open. They are **not** from the brief. T
 - [ ] **A-10** *What reviewers see.* Reviewers see every status except `draft`. *Risk if wrong:* low. (FR-USR-9)
 - [ ] **A-11** *Field-value filters.* A field-value filter applies within one chosen template, across all of its versions; field keys stay the same between versions. Equality filters on select and yes/no fields are required; range filters on number and date fields are a stretch goal. *Risk if wrong:* medium; filtering by one field key across all templates at once needs a different index design. (FR-REV-3)
 - [ ] **A-12** *Search.* The filtered, sortable list is the search. Full-text search is a next step. *Risk if wrong:* medium, if full-text search was expected. (FR-REV-4)
-- [ ] **A-13** *Date filter and sorting.* The date range filters on `submitted_at`. The list sorts by `submitted_at` or `updated_at`, not by field values. *Risk if wrong:* low. (FR-REV-2)
+- [ ] **A-13** *Date filter and sorting.* The date range filters on `submitted_at`. The list sorts by `submitted_at` for reviewers and by `created_at` for admins, whose view includes drafts (API.md §7); never by field values, and never by `updated_at`, which changes on every save and would break stable paging (EC-REV-9). *Risk if wrong:* low. (FR-REV-2)
 - [ ] **A-14** *Pagination.* Cursor (keyset) pagination, with no exact total count, because a count can't stay under 500 ms at 1M reports. *Risk if wrong:* the UI has no "page X of Y". (FR-REV-1, NFR-PERF-8)
 
 ### Bulk import

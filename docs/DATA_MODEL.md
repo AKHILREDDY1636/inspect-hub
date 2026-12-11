@@ -477,7 +477,7 @@ Every index starts with `tenant_id`, because every query is scoped to one tenant
 | R6 | `(tenant_id, inspector_id, submitted_at DESC, id DESC) WHERE status <> 'draft'` | The reviewer's inspector filter. Needed because a bulk-uploading inspector can own hundreds of thousands of reports. |
 | R7 | `(tenant_id, template_id, submitted_at DESC, id DESC) WHERE status <> 'draft'` | The template filter, and the ordered path for field-value filters on common values |
 | R8 | `(tenant_id, inspector_id, created_at DESC, id DESC)` | An inspector's own list, including drafts. Sorted by `created_at`, which never changes, so the cursor is stable. |
-| R9 | `GIN (answers jsonb_path_ops)` | The field-value filter `answers @> '{"roof_condition":"poor"}'` (A-11) |
+| R9 | `GIN (answers jsonb_path_ops)` | The field-value filter `answers @> '{"roof_condition":"poor"}'` (A-11). It indexes every answer of every report; the cost at scale and the next step are in §10. |
 | R10 | `(tenant_id, created_at DESC, id DESC)` | The admin's view of the queue: every report, drafts included, newest created first (API.md §7). R8 needs an inspector, so it can't serve the unfiltered admin view. Added in Phase 5 with that query. |
 
 Those are ten indexes on `reports`. At about 10,000 new reports a day, the extra write cost doesn't matter; a 10,000-row import adds about 100,000 index entries spread over 20 chunks.
@@ -511,8 +511,8 @@ The audit log keeps only two indexes, so the insert added to every save stays ch
 answers @> $1::jsonb          -- $1 = '{"roof_condition": "poor"}'
 ```
 
-1. The API accepts `field`, `value` and `templateId`. The field key must exist in at least one version of that template, otherwise `422` (EC-REV-10). The key never goes into the SQL text.
-2. `normalize()` from `packages/domain` converts the value to the field's JSON type: `"12"` becomes `12` for a number field, `"yes"` becomes `true` for a yes/no field. The API then builds the JSON with `JSON.stringify({ [field]: value })` and binds it as a parameter.
+1. The API accepts `field`, `value` and `templateId`. The field key must exist in at least one version of that template, otherwise `422` (EC-REV-10). A `templateId` that isn't in the tenant isn't an error: the list is empty (EC-TEN-3). The key never goes into the SQL text.
+2. `coerceValue()` from `packages/domain` (the CSV cell rules, RULES.md §5) converts the value to the field's JSON type: `"12"` becomes `12` for a number field, `"yes"` becomes `true` for a yes/no field, `"Poor"` becomes the option `poor`. It runs once per version of the template that has the field. A version without the field, or where the value doesn't convert, matches nothing (EC-TPL-5); if the value converts in no version, that's `422`. Versions that give the same JSON share one condition, so the SQL is `template_version_id = ANY($versions) AND answers @> $json`, OR-ed once per distinct converted value (in practice, one). The JSON is built with `JSON.stringify({ [field]: value })` and bound as a parameter.
 3. GIN `jsonb_path_ops` answers containment for any key and value in one index, with no DDL when a tenant adds a template.
 
 The match is equality only (A-11). Range filters would use the side table described in ARCHITECTURE.md §3.5.
@@ -754,6 +754,7 @@ WHERE tenant_id = $1 AND status = 'queued' AND created_at < now() - interval '2 
 ## 10. Where this model is weakest at the target scale
 
 - **The planner's estimate for `@>`.** Postgres uses a fixed guess for how many rows a JSONB containment condition matches. For a *rare* value combined with a broad filter, it may choose the ordered index R7 and check `answers` row by row through a large tenant. That could take hundreds of milliseconds at 200k reports. The query plans on generated data will show whether this happens; the fix is the typed side table for filterable fields (ARCHITECTURE.md §3.5).
+- **R9 indexes every answer.** `jsonb_path_ops` stores one GIN entry per key and value, so at about 1M reports with about 80 filled fields it holds about 80M entries. Every save rewrites a report's entries, which makes saves slower and grows the index's pending list between vacuums, while only a few fields are ever filtered on. It's kept for the MVP because it needs no per-field setup. The next step: a `filter_values jsonb` column holding only the fields a template marks `filterable`, written in the same transaction as `answers`, with the GIN index on that column instead, so the index grows with the filterable fields (a handful per template) rather than all ~80. Range filters would still need the typed side table (ARCHITECTURE.md §3.5).
 - **Combinations of filters** without a matching index (for example status + inspector + date range) rely on one index plus row filtering. That's fine when one condition is selective, slower when none is. The plans will show which combinations need an index.
 - **Size of `reports`:** about 1M rows × about 3 KB of answers, so roughly 3–4 GB with TOAST, plus the GIN index, which is often 30–50% of the JSONB size. That fits comfortably on one managed Postgres instance.
 - **Size of the audit log:** about 55M rows over 3 years in one table. Both audit queries are index range scans, so they stay fast; what doesn't scale is **retention**, because removing old rows would mean deleting millions of them. Monthly partitioning (§5.7) is the planned fix.
