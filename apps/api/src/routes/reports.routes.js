@@ -56,6 +56,13 @@ export function reportsRoutes(deps) {
     res.json(toReportDto(report, req.actor));
   });
 
+  router.post('/:id/decision', async (req, res) => {
+    const id = schemas.parseId(req.params.id);
+    const body = schemas.parseInput(schemas.decision, req.body);
+    const report = await review.decide(deps, req.actor, id, body);
+    res.json(toReportDto(report, req.actor));
+  });
+
   router.post('/:id/send-back', async (req, res) => {
     const id = schemas.parseId(req.params.id);
     const { reason } = schemas.parseInput(schemas.sendBack, req.body);

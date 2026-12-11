@@ -4,9 +4,11 @@ import {
   ForbiddenError,
   can,
   invalidAssignee,
+  normalizeReason,
   planAssignment,
   planFieldFilter,
   planQueue,
+  planTransition,
   resolveAssignee,
 } from '@inspecthub/domain';
 import { recordAudit } from '../../audit/record.js';
@@ -93,6 +95,39 @@ export async function assign({ knex }, actor, reportId, { assigneeId: requestedI
         plan.kind === 'assign'
           ? { status: { old: report.status, new: plan.transition.to }, ...assigneeChange }
           : assigneeChange,
+    });
+    return reportsRepo.findById(ctx, reportId);
+  });
+}
+
+/**
+ * The assigned reviewer approves or rejects (T9, T10, FR-REV-8), always with a reason (FR-REV-9).
+ * Checks: 404, 403 (only the assigned reviewer; never an admin, A-9), status (409), reason (422).
+ * The write is conditional on the status and the assignee, so of two decisions racing one is
+ * applied; the other is re-checked against the committed row: 403 if the report was reassigned
+ * away, 409 if it was already decided (EC-REV-6, EC-REV-8).
+ * Audit: report.approved or report.rejected, with the reason. → the report
+ * @param input { decision: 'approve' | 'reject', reason }
+ */
+export async function decide({ knex }, actor, reportId, { decision, reason: rawReason }) {
+  return withTenant(knex, scopeOf(actor), async (ctx) => {
+    const report = await loadReportFor(ctx, actor, reportId, 'report.decide');
+    const transition = planTransition(report, decision);
+    const reason = normalizeReason(rawReason, transition.reason);
+
+    if (!(await repo.decide(ctx, reportId, actor.id, transition.to))) {
+      const current = await loadReportFor(ctx, actor, reportId, 'report.decide');
+      planTransition(current, decision);
+      throw new Error(
+        `Report ${reportId}: conditional ${decision} matched no row, but nothing changed`,
+      );
+    }
+    await recordAudit(ctx, {
+      entityType: 'report',
+      entityId: reportId,
+      action: transition.auditActions[0],
+      changes: { status: { old: report.status, new: transition.to } },
+      reason,
     });
     return reportsRepo.findById(ctx, reportId);
   });

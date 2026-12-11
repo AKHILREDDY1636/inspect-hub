@@ -85,3 +85,14 @@ export async function reassign(ctx, id, fromId, toId) {
     });
   return count === 1;
 }
+
+/** T9/T10: in_review and assigned to `assigneeId` → approved or rejected. → true if written */
+export async function decide(ctx, id, assigneeId, status) {
+  assertTenant(ctx);
+  const now = ctx.trx.fn.now();
+  const count = await ctx
+    .trx('reports')
+    .where({ tenantId: ctx.tenantId, id, status: 'in_review', assigneeId })
+    .update({ status, decidedAt: now, version: ctx.trx.raw('version + 1'), updatedAt: now });
+  return count === 1;
+}
