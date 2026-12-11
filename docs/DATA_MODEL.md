@@ -30,8 +30,8 @@ There are three roles. Only the bootstrap superuser can bypass RLS, and the appl
 | Role | Login | Used by | Owns | Can bypass RLS |
 |---|---|---|---|---|
 | `postgres` (superuser) | yes | The Docker init script only: creates the other roles and the database | n/a | yes (superuser) |
-| `inspecthub_owner` | yes | Knex migrations and the seed script | All tables, functions and the `audit_log` partitions | **no** (`NOBYPASSRLS`, and every tenant table has `FORCE ROW LEVEL SECURITY`) |
-| `inspecthub_app` | yes | The API and the worker | Only the `pgboss` schema (job queue, no tenant data) | **no** (`NOBYPASSRLS`, not a table owner) |
+| `inspecthub_owner` | yes | The one-shot `migrate` service only: Knex migrations, pg-boss schema setup, the seed | All tables, functions and the `audit_log` partitions, and the `pgboss` schema | **no** (`NOBYPASSRLS`, and every tenant table has `FORCE ROW LEVEL SECURITY`) |
+| `inspecthub_app` | yes | The API and the worker | Nothing: it gets only the grants below, and no DDL rights anywhere | **no** (`NOBYPASSRLS`, not a table owner) |
 
 ```sql
 -- docker/postgres/init/01-roles.sh runs this with psql as the superuser, once, when the volume is first
@@ -48,12 +48,36 @@ CREATE DATABASE inspecthub OWNER inspecthub_owner;
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO inspecthub_app;
 
--- pg-boss creates and migrates its own tables on start, so the app role owns that schema.
--- It holds job IDs and payloads ({tenantId, importId}), never answers or personal data.
-CREATE SCHEMA pgboss AUTHORIZATION inspecthub_app;
 ```
 
-The app gets two connection strings: `DATABASE_URL_OWNER`, used only by `knex migrate` and `knex seed`, and `DATABASE_URL_APP`, used by the API and the worker.
+The app gets two connection strings:
+- `DATABASE_URL_OWNER` is used only by the one-shot `migrate` container (`npm run db:setup`), which runs before the API and the worker start. The long-running containers never receive the owner's password.
+- `DATABASE_URL_APP` is used by the API and the worker.
+
+### The pg-boss schema
+
+The app role has no `CREATE` right on the database. pg-boss's own `CREATE SCHEMA IF NOT EXISTS pgboss` fails for it even when the schema already exists, because Postgres checks the database-level right first. So:
+
+- **`db:setup` creates and upgrades `pgboss` as the owner.** It starts pg-boss once with its migrations on, creates the queues, then stops it.
+- **The API and the worker start pg-boss with `migrate: false`.** They never run DDL.
+- **The app role gets only what it needs to send, fetch and complete jobs.** The schema holds job IDs and payloads (`{ tenantId, importId }`), never answers or personal data.
+
+```sql
+-- In db:setup, as the owner, after pg-boss has created or upgraded its schema:
+GRANT USAGE ON SCHEMA pgboss TO inspecthub_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA pgboss TO inspecthub_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA pgboss TO inspecthub_app;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA pgboss TO inspecthub_app;
+-- Tables a later pg-boss upgrade adds (it runs as the owner) are granted automatically:
+ALTER DEFAULT PRIVILEGES FOR ROLE inspecthub_owner IN SCHEMA pgboss
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO inspecthub_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE inspecthub_owner IN SCHEMA pgboss
+  GRANT USAGE, SELECT ON SEQUENCES TO inspecthub_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE inspecthub_owner IN SCHEMA pgboss
+  GRANT EXECUTE ON FUNCTIONS TO inspecthub_app;
+```
+
+A new queue needs DDL, so queues are created only in `db:setup`. The application never creates a queue at runtime.
 
 ### Table grants (in the migrations, run as the owner)
 

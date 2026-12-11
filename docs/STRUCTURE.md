@@ -228,7 +228,7 @@ export function saveAnswers({ knex }, actor, reportId, input) {
 
 ```
 apps/worker/src/
-├── index.js                     Starts pg-boss, registers handlers and schedules, stops cleanly on SIGTERM
+├── index.js                     Starts pg-boss (migrate: false), registers handlers and schedules, stops cleanly on SIGTERM
 ├── config.js                    Environment variables parsed with Zod
 └── handlers/
     ├── importProcess.js         'import.process'           processes one import, chunk by chunk
@@ -373,7 +373,7 @@ Lists that use a cursor use `useInfiniteQuery`, with `getNextPageParam: (page) =
 
 ```
 packages/db/
-├── knexfile.js                  Uses DATABASE_URL_OWNER: migrations and seeds run as the owner role
+├── knexfile.js                  Uses DATABASE_URL_OWNER: everything in this package runs as the owner role
 ├── migrations/
 │   ├── 20261212090000_extensions_and_helpers.js   app_current_tenant(), the audit trigger function
 │   ├── 20261212090100_tenants_users_sessions.js
@@ -381,15 +381,19 @@ packages/db/
 │   ├── 20261212090300_imports_and_reports.js       imports, import_files, reports, import_row_results
 │   ├── 20261212090400_audit_log.js                 partitioned table, partition function, first partitions
 │   └── 20261212090500_rls_and_grants.js            policies, FORCE RLS, grants to inspecthub_app
-├── seeds/
-│   ├── 01_tenants_and_users.js                    2 tenants × (admin, inspector, reviewer); passwords in README.md
-│   ├── 02_templates.js                            60-field template v1, then v2, through templates.create/publishVersion
-│   └── 03_reports.js                              A handful of reports in each status, through the report services
+├── src/
+│   ├── setup.js                                   npm run db:setup: migrate:latest → pg-boss schema and queues → grants → seed
+│   ├── pgboss.js                                  Starts pg-boss as the owner, creates the queues, grants inspecthub_app
+│   └── seed.js                                    One transaction, advisory lock, no-op if the demo tenants exist:
+│                                                  2 tenants × (admin, inspector, reviewer); the 60-field template v1 and v2;
+│                                                  a handful of reports in each status. Passwords in README.md.
 └── scripts/
     └── generate-scale-data.sql                    About 1M reports and 5M audit rows, for EXPLAIN only; never in seeds
 ```
 
-**Seeds use the `core` services, not raw inserts.** Demo data then goes through the same validation and audit as real data, and the seed doubles as a smoke test of the services.
+**The seed uses the `core` services, not raw inserts.** Demo data then goes through the same validation and audit as real data, and the seed doubles as a smoke test of the services.
+
+**`db:setup` is what the one-shot `migrate` container runs,** before the `api` and `worker` containers start (`depends_on` with `condition: service_completed_successfully`). Every step can be run again safely: Knex skips migrations already applied, pg-boss skips its own, the grants are idempotent, and the seed does nothing if the demo tenants exist.
 
 ---
 

@@ -322,7 +322,7 @@ Each entry gives the design choice, the risk it handles, and how it's proven. A 
 | Layers: domain, then services, then data access, then adapters | Business rules tangled into routes and duplicated | Check: an ESLint `no-restricted-imports` rule fails the build if `packages/domain` imports `express`, `knex` or `pg` |
 | One status transition table | Status rules drifting between endpoints | A test covering every (from, to, role) combination |
 | One validator package | The form, the API and the import accepting different data | Test: the same answers sent through the API and through a CSV row are stored as identical JSONB |
-| Knex migrations and seeds; Docker Compose | Setup taking more than one command | Check: from a fresh clone, `docker compose up` works and the README.md logins succeed |
+| Knex migrations and an idempotent seed, run by a one-shot `migrate` service; Docker Compose | Setup taking more than one command | Check: from a fresh clone, `cp .env.example .env && docker compose up --build` works and the README.md logins succeed |
 | ESLint, Prettier and CI | Inconsistent code; broken tests going unnoticed | Check: CI passes on every push |
 
 ### Error handling
@@ -346,7 +346,7 @@ Each entry gives the design choice, the risk it handles, and how it's proven. A 
 | Running it | `docker compose up`: `db`, `api` and `worker` | Containers on a managed platform (e.g. ECS, Cloud Run or Kubernetes), several API instances behind a load balancer |
 | Frontend | Built by Vite and served by Express. In development, the Vite dev server proxies API calls. | The same build served from a CDN, or still by Express behind the CDN |
 | Database | A Postgres container with a named volume | Managed Postgres (e.g. RDS or Cloud SQL) with automated backups, point-in-time recovery and a standby replica; connection pooling through PgBouncer |
-| Schema changes | Knex migrations run when the API starts | Migrations run as a separate release step before deploying; changes made backwards-compatible (expand, then contract) |
+| Schema changes | A one-shot `migrate` container runs the Knex migrations, the pg-boss schema setup and the idempotent seed as the owner, before `api` and `worker` start | Migrations run as a separate release step before deploying; changes made backwards-compatible (expand, then contract) |
 | Background worker | One `worker` container | Several worker instances, scaled on queue depth |
 | Job queue | pg-boss in the same Postgres | The same. If queue load ever competed with application queries, it would move to its own Postgres database. |
 | Uploaded files | The `import_files` table (`bytea`) | Object storage (e.g. S3) behind the same `putFile`/`getFile` interface, with a lifecycle rule to delete old files |

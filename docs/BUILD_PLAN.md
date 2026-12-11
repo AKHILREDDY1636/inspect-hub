@@ -159,10 +159,26 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
 - **Users:** list, directory, add, change role, remove (deactivate and delete the user's sessions), refusing changes to the admin's own account.
 - **Templates:** the read endpoints, plus the `create` and `publishVersion` services (not exposed over HTTP).
 - **Reports:** create, get (with `allowedActions`), the inspector's list, the admin's list of every report including drafts (pending fix 1), save answers, submit, send back, history.
-- **Seeds:**
-  - `01_tenants_and_users`: two tenants, each with an admin, an inspector and a reviewer;
-  - `02_templates`: the 60-field template v1, then v2, created through the services so they're audited.
-- `Dockerfile` (one image, with a start command for each app) and the `api` service in Docker Compose: runs migrations as the owner, then starts as the app role.
+- **Seed** (`packages/db/src/seed.js`), going through the core services so demo data is validated and audited:
+  - two tenants, each with an admin, an inspector and a reviewer;
+  - the 60-field template v1, then v2.
+
+  It runs in **one transaction** under a Postgres advisory lock, and is **idempotent**: if the demo tenants' fixed codes already exist, it does nothing. A failure partway leaves no demo data, and running it again changes nothing. The services accept the seed's outer transaction, so their `withTenant` calls become savepoints inside it.
+- **Database setup** (`npm run db:setup -w @inspecthub/db`, `packages/db/src/setup.js`), connecting as **the owner**, in this order:
+  1. Knex `migrate:latest`;
+  2. pg-boss: start once as the owner with its migrations on, which creates or upgrades the `pgboss` schema; create the queues (`import.process`, `import.sweep`, `audit.ensure-partitions`); stop;
+  3. grant `inspecthub_app` `USAGE` on `pgboss`, `SELECT, INSERT, UPDATE, DELETE` on its tables, `USAGE, SELECT` on its sequences and `EXECUTE` on its functions, plus `ALTER DEFAULT PRIVILEGES` so tables pg-boss adds in a later upgrade are covered too;
+  4. the seed.
+
+  Also remove `CREATE SCHEMA pgboss` from `docker/postgres/init/01-roles.sh`: the schema is now created and owned by the owner role (DATA_MODEL.md §2).
+- **pg-boss in the API** starts with `migrate: false` and only enqueues. The app role has no DDL rights, and pg-boss's own `CREATE SCHEMA IF NOT EXISTS` fails for it.
+  - *To check against the installed pg-boss version:* the exact option name, and whether anything besides creating a queue needs DDL at runtime.
+- **Docker:**
+  - a `Dockerfile` with one image for every app;
+  - Compose tags it `inspecthub:local` and builds it once, through the `migrate` service; `api` (and `worker` in Phase 6) reuse the image with `pull_policy: never`;
+  - **`migrate`:** a one-shot service running `db:setup` as the owner. It depends on `db` being healthy, and has `restart: "no"`.
+  - **`api`:** depends on `migrate` with `condition: service_completed_successfully`, so it starts only after setup has succeeded. It gets only `DATABASE_URL_APP` and `SESSION_SECRET`, never the owner's password.
+  - Inside containers the database host is `db`. Compose builds the URLs from the passwords in `.env`.
 
 **Tests** (`apps/api/test/`, Supertest against `db-test`)
 - **Sign-in:**
@@ -196,9 +212,14 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
   - a forced failure of the audit insert rolls the change back (EC-AUD-1);
   - entries by a removed user still show who they were (EC-AUD-4).
 - **Errors:** an error thrown inside an `async` route returns a JSON `500` without a stack trace.
+- **Database setup** (`packages/db/test/`):
+  - running `db:setup` twice leaves the same row counts and audit entries;
+  - a failure injected partway through the seed leaves no demo data;
+  - as the app role, `CREATE TABLE pgboss.x` and `CREATE SCHEMA` both fail, while sending and fetching a job works.
 
 **Done when**
-- `docker compose up` gives a running API with seeded data.
+- From a fresh clone with empty volumes, `cp .env.example .env && docker compose up --build`: `migrate` exits with code 0, then `api` starts, with seeded data.
+- Running `docker compose up` again: `migrate` exits with code 0 again and changes nothing.
 - Signing in as the seeded inspector with `curl`, creating a draft, saving, and submitting with the full validation all work.
 - `npm test` passes.
 
@@ -209,6 +230,9 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
 - `feat(auth): sign in with organisation code, email and password`
 - `feat(users): let admins add users, change roles and deactivate users`
 - `feat(templates): create and version templates through services and seed`
+- `feat(db): seed demo data idempotently in one transaction`
+- `feat(db): set up the pg-boss schema as the owner and grant the app role`
+- `build(docker): build one image and run a migrate service before the api`
 - `feat(reports): create, edit with version check, and submit reports`
 - `feat(reports): require a reason for edits after submission and record audit history`
 - `feat(reports): send rejected reports back to draft`
@@ -229,7 +253,7 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
   - field values converted with `coerceRow`.
 - **Review services and routes:** `assign` (reviewer self-assign; admin assign and reassign) and `decide`, as conditional updates (DATA_MODEL.md §8.3).
 - **`GET /api/audit`:** filters, a required time window of at most 366 days, keyset paging.
-- **Seed `03_reports`:** a handful of reports in every status, in both tenants, through the services.
+- **Extend the seed** with a handful of reports in every status, in both tenants, through the services. It stays one transaction and idempotent.
 
 **Tests**
 - **Two reviewers self-assign at once** (`Promise.all` on separate connections): exactly one gets `200`, the other `409 ALREADY_ASSIGNED`, and there's one audit entry (EC-REV-1). The same race between an admin and a reviewer (EC-REV-2).
@@ -282,7 +306,7 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
   - the `import.sweep` schedule, every minute;
   - the `audit.ensure-partitions` schedule, daily;
   - stopping cleanly on `SIGTERM`.
-- **`worker` service in Docker Compose.**
+- **`worker` service in Docker Compose:** reuses the `inspecthub:local` image, depends on `migrate` with `condition: service_completed_successfully`, and gets only `DATABASE_URL_APP`. It starts pg-boss with `migrate: false`. The queues already exist from `db:setup`; the worker registers its handlers and its schedules (`boss.schedule`, which only writes rows).
 - **A demo CSV** in `packages/db/fixtures/`, with good rows, bad rows and a duplicate reference.
 
 **Tests** (`apps/worker/test/`, `apps/api/test/imports.test.js`)
@@ -383,7 +407,7 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
   - the queue with the field filter;
   - a report's history;
   - the tenant audit log.
-- **A fresh-clone check:** clone into a new folder, `docker compose up`, sign in with each README.md login, and run `npm test`.
+- **A fresh-clone check:** clone into a new folder, run `cp .env.example .env && docker compose up --build`, sign in with each README.md login, and run `npm test`.
 - **Secrets check:** `git ls-files | grep -i env` shows only `.env.example`. Search the repository and `ai/` for secrets and personal data.
 - **README.md:** one-command setup, loading demo data, test logins for each role, running the tests, the UI checklist from Phase 7.
 - **DESIGN.md (2–4 pages):**
