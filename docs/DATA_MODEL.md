@@ -636,73 +636,58 @@ RETURNING id, version;
 
 ### 8.4 Idempotent CSV chunk insert
 
-Before the first chunk, the worker parses the whole file (10,000 rows at most). It marks every later occurrence of a duplicated `reference` as a failed row (EC-BLK-7). Then it coerces and validates each row with the shared validator in submit mode, and resumes after `SELECT coalesce(max(row_number), 0) FROM import_row_results WHERE import_id = $1` (EC-BLK-11).
+Before the first chunk, the worker reads the whole file (10,000 rows at most) with the same reader the API used, and `planImportRows` in `packages/domain` classifies every row, in file order and the same way on every run: the wrong number of values is a `PARSE_ERROR` (EC-BLK-6), a reference seen on an earlier row is a `DUPLICATE_REFERENCE` (EC-BLK-7), and anything else goes through `coerceRow` and the shared validator in submit mode. Rows that already have a result are left out, so a retry resumes where the last committed chunk ended (EC-BLK-11).
 
-Each chunk of about 500 rows is **one transaction**:
+Each chunk of 500 rows is **one transaction** (`imports.commitChunk` in `packages/core`), in the tenant the job names (EC-TEN-5), with the uploader as the actor:
 
 ```sql
--- $1 tenant, $2 template, $3 template version, $4 uploader, $5 import,
--- $6 valid rows: [{ "row_number": 7, "reference": "INS-0007", "answers": { … } }, …]
-WITH input AS (
-  SELECT *
-  FROM jsonb_to_recordset($6::jsonb) AS x(row_number integer, reference text, answers jsonb)
-),
-inserted AS (
-  INSERT INTO reports (tenant_id, template_id, template_version_id, inspector_id,
-                       import_id, reference, status, answers, submitted_at)
-  SELECT $1, $2, $3, $4, $5, reference, 'submitted', answers, now()   -- A-15
-  FROM input
-  ON CONFLICT (tenant_id, template_id, reference) DO NOTHING           -- index R2
-  RETURNING id, reference
-),
-audited AS (
-  INSERT INTO audit_log (tenant_id, actor_id, entity_type, entity_id, action, changes, import_id)
-  SELECT $1, $4, 'report', ins.id, a.action, a.changes, $5
-  FROM inserted ins
-  CROSS JOIN (VALUES
-    ('report.created',   NULL::jsonb),
-    ('report.submitted', '{"status": {"old": "draft", "new": "submitted"}}'::jsonb)
-  ) AS a(action, changes)
-)
-INSERT INTO import_row_results (tenant_id, import_id, row_number, outcome, reference, report_id)
-SELECT $1, $5, i.row_number,
-       CASE WHEN ins.id IS NULL THEN 'skipped' ELSE 'created' END,   -- skipped = already imported (EC-BLK-8)
-       i.reference, ins.id
-FROM input i
-LEFT JOIN inserted ins USING (reference)
+-- 1. Lock the import, so two runs of one import take turns chunk by chunk. A run stops when the
+--    import isn't running any more (another run completed it, or it failed).
+SELECT status FROM imports WHERE tenant_id = $1 AND id = $2 FOR UPDATE;
+
+-- 2. The chunk's valid rows become submitted reports owned by the uploader (A-15, A-19), on the
+--    pinned version (EC-BLK-14). A reference already imported for this template inserts nothing.
+INSERT INTO reports (tenant_id, template_id, template_version_id, inspector_id, import_id,
+                     reference, status, answers, submitted_at)
+VALUES (…), (…)
+ON CONFLICT (tenant_id, template_id, reference) DO NOTHING        -- index R2
+RETURNING id, reference;
+```
+
+3. **The audit entries:** `recordAuditMany(ctx, …)` inserts `report.created`, then `report.submitted` (`{ "status": { "old": "draft", "new": "submitted" } }`), for each report step 2 returned, with `import_id` (EC-AUD-3). Only reports actually created get entries, so a retried or duplicated chunk writes none. `seq` keeps each pair in order.
+
+```sql
+-- 4. One result per row: created (with its report), skipped (valid, but step 2 returned nothing:
+--    imported before, EC-BLK-8), or failed (with its errors). A row that already has a result,
+--    written by another run, keeps it.
+INSERT INTO import_row_results (import_id, row_number, tenant_id, outcome, reference, report_id, errors)
+VALUES (…), (…)
 ON CONFLICT (import_id, row_number) DO NOTHING;
-```
 
-In the same transaction, the worker then inserts the chunk's failed rows (`outcome = 'failed'`, with `errors`) using the same `ON CONFLICT (import_id, row_number) DO NOTHING`, and recomputes the progress from the row results:
-
-```sql
-UPDATE imports i
+-- 5. The progress, recomputed from the results, never incremented.
+UPDATE imports
 SET processed_rows = c.created + c.failed + c.skipped,
-    created_count  = c.created,
-    failed_count   = c.failed,
-    skipped_count  = c.skipped,
-    updated_at     = now()
-FROM (
-  SELECT count(*) FILTER (WHERE outcome = 'created') AS created,
-         count(*) FILTER (WHERE outcome = 'failed')  AS failed,
-         count(*) FILTER (WHERE outcome = 'skipped') AS skipped
-  FROM import_row_results
-  WHERE import_id = $1
-) c
-WHERE i.tenant_id = $2 AND i.id = $1;
+    created_count = c.created, failed_count = c.failed, skipped_count = c.skipped,
+    updated_at = now()
+FROM (SELECT count(*) FILTER (WHERE outcome = 'created') AS created,
+             count(*) FILTER (WHERE outcome = 'failed')  AS failed,
+             count(*) FILTER (WHERE outcome = 'skipped') AS skipped
+      FROM import_row_results WHERE tenant_id = $1 AND import_id = $2) c
+WHERE tenant_id = $1 AND id = $2;
 ```
+
+After the last chunk, `imports.finish` recounts and runs `UPDATE imports SET status = 'completed', finished_at = now() WHERE … AND status = 'running' AND processed_rows = total_rows`. Only the run that gets a row back writes `import.completed`, with the final counts.
 
 **Why this is safe under every failure:**
 
 | Situation | What happens |
 |---|---|
-| Crash in the middle of a chunk | The transaction rolls back, leaving no reports, audit rows or results. The retry resumes at the first row with no result (EC-BLK-11). |
-| Crash after a chunk commits | Its rows have results, so the retry starts after them. |
-| The same job running twice at once (EC-BLK-12) | The second transaction's inserts wait on the first's unique keys. After the first commits they hit `ON CONFLICT DO NOTHING`, so nothing is inserted, nothing is audited, and the second run's row results are ignored. Progress is recomputed from the results, never incremented, so nothing is double-counted. |
-| The same file uploaded again, or a corrected file (EC-BLK-9, EC-BLK-10) | Rows whose reference already exists are `skipped`; only new references are created. |
+| A crash in the middle of a chunk | The transaction rolls back, leaving no reports, audit rows or results. The retry redoes that chunk (EC-BLK-11). |
+| A crash after a chunk commits | Its rows have results, so the retry starts after them. |
+| The same job running twice at once (EC-BLK-12) | The row lock makes the runs take turns. A chunk the other run already committed inserts no reports (so no audit entries), and its results are ignored. Progress is recomputed from the results, so nothing is double-counted, and only one run completes the import. |
+| The same file uploaded again (EC-BLK-9) | The upload returns the existing import (section 5.4); nothing runs again. |
+| A corrected file (EC-BLK-10) | A new import: rows whose reference already exists are `skipped`, and only new references are created. |
 | An audit insert fails (EC-AUD-1, EC-AUD-3) | The whole chunk rolls back with it. |
-
-Statements that modify data inside `WITH` always run, even when nothing reads their output. That's why the `audited` step executes although the final `INSERT` doesn't reference it.
 
 ### 8.5 A report's history and the tenant audit log
 
@@ -734,7 +719,7 @@ For each tenant, inside `withTenant`:
 ```sql
 SELECT id FROM imports
 WHERE tenant_id = $1 AND status = 'queued' AND created_at < now() - interval '2 minutes';
--- for each: boss.send('import', { tenantId, importId }, { singletonKey: importId })
+-- for each: boss.send('import.process', { tenantId, importId }, { singletonKey: importId })
 ```
 
 `singletonKey` stops pg-boss from queueing a second job for the same import while one is waiting. Even if a duplicate did get through, section 8.4 makes it harmless.

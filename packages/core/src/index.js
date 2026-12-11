@@ -13,3 +13,4 @@ export * as reports from './modules/reports/service.js';
 export * as review from './modules/review/service.js';
 export * as audit from './audit/service.js';
 export * as imports from './modules/imports/service.js';
+export { readCsv } from './modules/imports/csvFile.js';

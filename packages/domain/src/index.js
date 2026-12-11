@@ -3,6 +3,7 @@ export * from './constants.js';
 export * from './errors.js';
 export { can, importListScope, reportListScope } from './permissions.js';
 export { planImportUpload } from './importFile.js';
+export { importNeedsProcessing, planImportRows } from './importRows.js';
 export {
   REPORT_ACTIONS,
   TRANSITIONS,

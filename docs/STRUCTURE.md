@@ -250,9 +250,9 @@ apps/worker/src/
 
 **`import.process`, step by step.** Each numbered step is a service call; the handler only coordinates them.
 
-1. **`imports.start`.** Load the import (in `withTenant`). If it's already `completed` or `failed`, stop: running a finished job again is harmless. Otherwise set it to `running` and return the file, the pinned definition, and `resumeAfter = max(row_number)` (EC-BLK-11).
-2. **Parse** the whole file with `csv-parse`, with BOM handling and trimming. Mark later duplicate references as failed (EC-BLK-7). Rows at or before `resumeAfter` are skipped.
-3. **For each chunk of 500 rows,** run `coerceRow` and `validateAnswers(…, 'submit')` from `domain`, then **`imports.commitChunk`**. That's one transaction: insert the reports with `ON CONFLICT DO NOTHING`, their audit entries, and the row results, then recompute the progress (DATA_MODEL.md §8.4).
+1. **`imports.start`.** Load the import (in `withTenant`, in the job's tenant). If it's already `completed` or `failed`, or not in that tenant, stop: running a finished job again is harmless. Otherwise set it to `running` and return the file, the pinned definition, and the row numbers that already have a result (EC-BLK-11).
+2. **Read** the whole file with `readCsv` from `core`, the reader the API used at upload. **Plan** every row with `planImportRows` from `domain`: parse errors, later duplicate references (EC-BLK-7), then `coerceRow` and `validateAnswers(…, 'submit')`. Rows that already have a result are left out.
+3. **For each chunk of 500 rows,** call **`imports.commitChunk`**. That's one transaction: lock the import, insert the reports with `ON CONFLICT DO NOTHING`, their audit entries through `recordAuditMany`, and the row results, then recompute the progress (DATA_MODEL.md §8.4).
 4. **`imports.finish`.** Mark the import `completed` and write `import.completed`, in one transaction.
 5. **On an error,** rethrow it, so pg-boss retries with backoff. If this was the last attempt, call **`imports.fail`** first, which marks the import `failed` with the message and writes `import.failed` (EC-BLK-13).
    - *To check during the build:* how the installed pg-boss version exposes the attempt count on a job.
