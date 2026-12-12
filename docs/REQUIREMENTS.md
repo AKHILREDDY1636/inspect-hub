@@ -149,7 +149,7 @@ Everything above the **Assumptions** section comes from the brief. The Assumptio
 - [x] **NFR-SEC-2** Tenant isolation is guaranteed at the data layer, not only in the UI. **[your call]**
 - [x] **NFR-SEC-3** Role checks are enforced on the server.
 - [x] **NFR-SEC-4** Authentication works (basic login).
-- [ ] **NFR-SEC-5** No secrets, API keys or personal data in the repository or in the `ai/` exports.
+- [x] **NFR-SEC-5** No secrets, API keys or personal data in the repository or in the `ai/` exports.
 
 ### Performance and scale (NFR-PERF)
 
@@ -193,7 +193,7 @@ The system should be designed for the numbers below, but doesn't need to be run 
 - [x] **NFR-MNT-4** Code is clean, readable and consistent, with no dead or copy-pasted code.
 - [x] **NFR-MNT-5** Well-established libraries are used for solved problems (auth, validation, CSV parsing, job queues, migrations) rather than writing our own.
 - [x] **NFR-MNT-6** There are tests for the core rules: validation, status changes, edit-with-reason, audit entries and tenant isolation. **[min]**
-- [ ] **NFR-MNT-7** Local setup takes one command, e.g. Docker Compose. **[min]**
+- [x] **NFR-MNT-7** Local setup takes one command, e.g. Docker Compose. **[min]**
 
 ### Usability (NFR-USE)
 
@@ -390,7 +390,7 @@ A request that fails never changes data and never writes an audit entry.
 
 Deadline: end of day, Sunday 13 December 2026.
 
-- [ ] **DEL-1** A link to a public GitHub repository.
+- [x] **DEL-1** A link to a public GitHub repository.
 - [x] **DEL-2** Source code: backend, frontend, background workers and migrations.
 - [x] **DEL-3** `README.md`: one-command setup, how to load demo data, test logins for each role, how to run tests.
 - [x] **DEL-4** `DESIGN.md` (2–4 pages): architecture diagram, data model, main queries and indexes, answers to the design questions below, and what we'd do next.
@@ -399,9 +399,9 @@ Deadline: end of day, Sunday 13 December 2026.
 - [x] **DEL-7** Assumptions are written down.
 - [x] **DEL-8** Demo data: two tenants, a template and a handful of reports. **[min]**
 - [x] **DEL-9** Tests for the core rules (see NFR-MNT-6).
-- [ ] **DEL-10** `ai/`: full exports of the AI conversations, including the planning and research chats, as Markdown, JSON or the tool's own export format. If a tool can't export, screenshots or copied text are acceptable.
-- [ ] **DEL-11** `ai/AI_NOTES.md`: how the AI tools were used; 3–5 moments where the AI was wrong or suboptimal, and how that was noticed and corrected; anything deliberately written or rewritten by hand.
-- [ ] **DEL-12** Secrets, API keys and personal data removed before sharing.
+- [x] **DEL-10** `ai/`: full exports of the AI conversations, including the planning and research chats, as Markdown, JSON or the tool's own export format. If a tool can't export, screenshots or copied text are acceptable.
+- [x] **DEL-11** `ai/AI_NOTES.md`: how the AI tools were used; 3–5 moments where the AI was wrong or suboptimal, and how that was noticed and corrected; anything deliberately written or rewritten by hand.
+- [x] **DEL-12** Secrets, API keys and personal data removed before sharing.
 - [x] **DEL-13** Commits made along the way with meaningful messages, not squashed into one.
 
 ---
