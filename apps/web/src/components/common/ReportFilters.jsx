@@ -139,7 +139,9 @@ export function ReportFilters({ role, filters, errors, onApply }) {
             ))}
         </select>
       </label>
-      <button type="submit">Apply</button>
+      <button type="submit" className="primary">
+        Apply
+      </button>
       <button type="button" onClick={clear}>
         Clear
       </button>

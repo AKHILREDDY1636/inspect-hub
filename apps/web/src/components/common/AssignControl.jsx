@@ -19,7 +19,12 @@ export function AssignControl({ report, actions, role }) {
   if (role === 'reviewer') {
     return (
       <span>
-        <button type="button" disabled={assign.isPending} onClick={() => assign.mutate()}>
+        <button
+          type="button"
+          className="primary"
+          disabled={assign.isPending}
+          onClick={() => assign.mutate()}
+        >
           {assign.isPending ? 'Assigning…' : 'Assign to me'}
         </button>
         <ErrorMessage error={assign.error} />
@@ -46,6 +51,7 @@ export function AssignControl({ report, actions, role }) {
       </select>{' '}
       <button
         type="button"
+        className="primary"
         disabled={!assigneeId || assign.isPending}
         onClick={() => assign.mutate(assigneeId, { onSuccess: () => setAssigneeId('') })}
       >

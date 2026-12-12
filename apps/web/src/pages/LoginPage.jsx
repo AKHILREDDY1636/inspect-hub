@@ -17,7 +17,7 @@ export function LoginPage() {
   }
 
   return (
-    <main>
+    <main className="login">
       <h1>InspectHub</h1>
       {params.get('expired') && (
         <p className="banner">Your session has ended. Please sign in again.</p>
@@ -35,7 +35,7 @@ export function LoginPage() {
           Password
           <input type="password" value={form.password} onChange={update('password')} required />
         </label>
-        <button type="submit" disabled={login.isPending}>
+        <button type="submit" className="primary" disabled={login.isPending}>
           {login.isPending ? 'Signing in…' : 'Sign in'}
         </button>
       </form>

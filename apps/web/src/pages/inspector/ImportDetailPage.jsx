@@ -29,7 +29,7 @@ export function ImportDetailPage() {
             {importFinished(item.status) && <StaleIndicator query={job} />}
           </h1>
           {state?.existingImport && (
-            <p className="banner">
+            <p className="banner info">
               This file was uploaded before, so nothing new was created. This is the earlier import.
             </p>
           )}

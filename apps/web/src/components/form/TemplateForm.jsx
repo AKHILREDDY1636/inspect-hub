@@ -11,7 +11,7 @@ export function TemplateForm({ definition, values, errors, readOnly, onChange, o
     <fieldset key={section.key}>
       <legend>{section.title}</legend>
       {section.fields.map((field) => (
-        <div key={field.key}>
+        <div key={field.key} className="field">
           <label htmlFor={`field-${field.key}`}>
             {field.label}
             {field.required && !readOnly ? ' *' : ''}

@@ -68,7 +68,11 @@ export function ImportUploadPage() {
               required
             />
           </label>
-          <button type="submit" disabled={upload.isPending || !templateId || !file}>
+          <button
+            type="submit"
+            className="primary"
+            disabled={upload.isPending || !templateId || !file}
+          >
             {upload.isPending ? 'Uploading…' : 'Upload'}
           </button>
         </form>

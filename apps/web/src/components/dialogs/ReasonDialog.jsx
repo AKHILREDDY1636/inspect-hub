@@ -35,7 +35,7 @@ export function ReasonDialog({ title, required, busy, error, onConfirm, onCancel
           />
         </label>
         {error && <p className="error">{error.message}</p>}
-        <button type="submit" disabled={missing || busy}>
+        <button type="submit" className="primary" disabled={missing || busy}>
           {busy ? 'Saving…' : 'Confirm'}
         </button>{' '}
         <button type="button" onClick={onCancel} disabled={busy}>

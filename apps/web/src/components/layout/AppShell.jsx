@@ -37,6 +37,7 @@ export function AppShell() {
   return (
     <>
       <header>
+        <strong className="brand">InspectHub</strong>
         <nav>
           {NAVIGATION[user.role].map(([to, label]) => (
             <NavLink key={to} to={to} end>

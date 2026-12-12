@@ -80,7 +80,12 @@ export function UsersPage() {
                   <td>{formatTime(user.createdAt)}</td>
                   <td>
                     {editable && (
-                      <button type="button" disabled={busy} onClick={() => confirmRemove(user)}>
+                      <button
+                        type="button"
+                        className="danger"
+                        disabled={busy}
+                        onClick={() => confirmRemove(user)}
+                      >
                         Remove
                       </button>
                     )}
@@ -157,7 +162,7 @@ function AddUserForm() {
         />
         {problem('temporaryPassword')}
       </label>
-      <button type="submit" disabled={add.isPending}>
+      <button type="submit" className="primary" disabled={add.isPending}>
         {add.isPending ? 'Adding…' : 'Add user'}
       </button>
       {add.error?.code !== 'VALIDATION_FAILED' && <ErrorMessage error={add.error} />}

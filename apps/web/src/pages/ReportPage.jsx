@@ -198,7 +198,12 @@ function ReportEditor({ report, definition, reload }) {
             {save.isPending ? 'Saving…' : 'Save'}
           </button>{' '}
           {report.allowedActions.includes('submit') && (
-            <button type="button" onClick={startSubmit} disabled={busy || dirty}>
+            <button
+              type="button"
+              className="primary"
+              onClick={startSubmit}
+              disabled={busy || dirty}
+            >
               {submit.isPending ? 'Submitting…' : 'Submit'}
             </button>
           )}{' '}

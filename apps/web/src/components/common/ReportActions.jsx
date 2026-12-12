@@ -12,6 +12,7 @@ const DIALOGS = {
   sendBack: { title: 'Send this report back to draft?', required: false },
 };
 const LABELS = { approve: 'Approve', reject: 'Reject', sendBack: 'Send back to draft' };
+const BUTTON_CLASSES = { approve: 'primary', reject: 'danger' };
 
 /**
  * The report's actions other than editing, each shown only when the server lists it in
@@ -36,7 +37,13 @@ export function ReportActions({ report }) {
     <div className="actions">
       <AssignControl report={report} actions={report.allowedActions} role={me.data.user.role} />{' '}
       {offered.map((action) => (
-        <button key={action} type="button" disabled={busy} onClick={() => setAsking(action)}>
+        <button
+          key={action}
+          type="button"
+          className={BUTTON_CLASSES[action]}
+          disabled={busy}
+          onClick={() => setAsking(action)}
+        >
           {LABELS[action]}
         </button>
       ))}
