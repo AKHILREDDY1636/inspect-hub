@@ -67,13 +67,19 @@ async function throwAssignmentLost(ctx, reportId, assigneeId) {
  * Audit: report.assigned or report.reassigned. → the report
  * @param input { assigneeId? }: none for a reviewer, required for an admin
  */
-export async function assign({ knex }, actor, reportId, { assigneeId: requestedId }) {
+export async function assign(
+  { knex },
+  actor,
+  reportId,
+  { assigneeId: requestedId, expectedAssigneeId },
+) {
   return withTenant(knex, scopeOf(actor), async (ctx) => {
     const report = await loadReportFor(ctx, actor, reportId, 'report.view');
     const assigneeId = resolveAssignee(actor, requestedId);
     if (!can(actor, 'report.assign', report, { assigneeId }).allowed) throw new ForbiddenError();
     const plan = planAssignment(report, assigneeId, {
       allowReassign: can(actor, 'report.reassign', report).allowed,
+      expectedAssigneeId,
     });
     if (plan.kind === 'none') return report;
     if (actor.role === 'admin' && !(await usersRepo.findActiveReviewer(ctx, assigneeId))) {

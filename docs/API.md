@@ -249,7 +249,7 @@ These aren't repeated for each endpoint:
   - admin: assigns it to a reviewer (T7), or reassigns it (T8).
 - **Request:**
   - reviewer: `{}`, which means "me";
-  - admin: `{ "assigneeId": "…" }`.
+  - admin: `{ "assigneeId": "…", "expectedAssigneeId": "…" | null }`. `expectedAssigneeId` is who was assigned when the admin chose (`null` for nobody), and is required for admins.
 - **What it does:**
   - if the report is `submitted`, it moves to `in_review` with the new assignee;
   - if it's already `in_review` and the caller is an admin, only the assignee changes.
@@ -257,9 +257,10 @@ These aren't repeated for each endpoint:
 - **Errors:**
   - `404`;
   - `403 FORBIDDEN` for an inspector, or for a reviewer sending `assigneeId`;
-  - `409 ALREADY_ASSIGNED`, with `assigneeId`, if someone else took it first (EC-REV-1, EC-REV-2). That includes an admin assigning a `submitted` report that a reviewer claimed a moment earlier: the admin's request never turns into a silent reassignment;
+  - `409 ALREADY_ASSIGNED`, with `assigneeId`, if someone else took it first (EC-REV-1, EC-REV-2). For an admin, that's whenever the report's assignee is no longer `expectedAssigneeId`: an admin who saw the report unassigned, when a reviewer claimed it a moment earlier, gets `409` and never a silent reassignment, however the two requests are timed;
   - `409 INVALID_TRANSITION`, with `currentStatus`, for any other status (EC-REV-3);
-  - `422 INVALID_REFERENCE` if the assignee isn't an active reviewer in this tenant (EC-REV-4, EC-TEN-2).
+  - `422 INVALID_REFERENCE` if the assignee isn't an active reviewer in this tenant (EC-REV-4, EC-TEN-2);
+  - `422 VALIDATION_FAILED` for an admin who leaves out `expectedAssigneeId`.
 - **Audit:** `report.assigned`, or `report.reassigned` when the report was already `in_review` (EC-REV-5). Reassigning to the current assignee changes nothing, writes no audit entry, and returns the unchanged report.
 
 ### `POST /api/reports/:id/decision`

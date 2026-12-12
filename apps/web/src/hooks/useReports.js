@@ -62,10 +62,9 @@ export const useSaveAnswers = (id) =>
 export const useSubmitReport = (id) =>
   useReportMutation(id, (version) => api.post(`/reports/${id}/submit`, { version }));
 
+/** A reviewer assigns themselves with no input; an admin sends { assigneeId, expectedAssigneeId }. */
 export const useAssign = (id) =>
-  useReportMutation(id, (assigneeId) =>
-    api.post(`/reports/${id}/assign`, assigneeId ? { assigneeId } : {}),
-  );
+  useReportMutation(id, (input) => api.post(`/reports/${id}/assign`, input ?? {}));
 
 export const useDecide = (id) =>
   useReportMutation(id, (body) => api.post(`/reports/${id}/decision`, body));

@@ -121,7 +121,7 @@ describe('a failing request writes no audit entry', () => {
           agents.admin
             .post(`/api/reports/${report.id}/assign`)
             .set(CSRF)
-            .send({ assigneeId: inspectorId });
+            .send({ assigneeId: inspectorId, expectedAssigneeId: null });
       },
     ],
     [
@@ -132,7 +132,7 @@ describe('a failing request writes no audit entry', () => {
         await agents.admin
           .post(`/api/reports/${report.id}/assign`)
           .set(CSRF)
-          .send({ assigneeId: otherReviewerId });
+          .send({ assigneeId: otherReviewerId, expectedAssigneeId: null });
         return () => agents.reviewer.post(`/api/reports/${report.id}/assign`).set(CSRF).send({});
       },
     ],
@@ -157,7 +157,7 @@ describe('a failing request writes no audit entry', () => {
         await agents.admin
           .post(`/api/reports/${report.id}/assign`)
           .set(CSRF)
-          .send({ assigneeId: otherReviewerId });
+          .send({ assigneeId: otherReviewerId, expectedAssigneeId: null });
         return () =>
           agents.reviewer
             .post(`/api/reports/${report.id}/decision`)

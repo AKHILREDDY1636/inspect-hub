@@ -117,16 +117,16 @@ describe('planAssignment', () => {
   });
 
   it('lets an admin reassign a report in review (EC-REV-5)', () => {
-    expect(planAssignment(inReview, 'reviewer-2', { allowReassign: true })).toMatchObject({
+    const admin = { allowReassign: true, expectedAssigneeId: 'reviewer-1' };
+    expect(planAssignment(inReview, 'reviewer-2', admin)).toMatchObject({
       kind: 'reassign',
       transition: { id: 'T8' },
     });
   });
 
   it('does nothing when the report already has that reviewer', () => {
-    expect(planAssignment(inReview, 'reviewer-1', { allowReassign: true })).toEqual({
-      kind: 'none',
-    });
+    const admin = { allowReassign: true, expectedAssigneeId: 'reviewer-1' };
+    expect(planAssignment(inReview, 'reviewer-1', admin)).toEqual({ kind: 'none' });
     expect(planAssignment(inReview, 'reviewer-1', { allowReassign: false })).toEqual({
       kind: 'none',
     });
@@ -135,6 +135,34 @@ describe('planAssignment', () => {
   it('tells a second reviewer the report is already taken (EC-REV-1)', () => {
     expect(() => planAssignment(inReview, 'reviewer-2', { allowReassign: false })).toThrow(
       expect.objectContaining({ code: 'ALREADY_ASSIGNED', details: { assigneeId: 'reviewer-1' } }),
+    );
+  });
+
+  it('lets an admin assign a submitted report they saw unassigned', () => {
+    const admin = { allowReassign: true, expectedAssigneeId: null };
+    expect(planAssignment(submitted, 'reviewer-2', admin)).toMatchObject({ kind: 'assign' });
+  });
+
+  it('never turns an admin’s assign into a reassignment after a reviewer claimed it (EC-REV-2)', () => {
+    const admin = { allowReassign: true, expectedAssigneeId: null };
+    expect(() => planAssignment(inReview, 'reviewer-2', admin)).toThrow(
+      expect.objectContaining({ code: 'ALREADY_ASSIGNED', details: { assigneeId: 'reviewer-1' } }),
+    );
+  });
+
+  it('refuses an admin’s reassign when someone else reassigned it first', () => {
+    const admin = { allowReassign: true, expectedAssigneeId: 'reviewer-3' };
+    expect(() => planAssignment(inReview, 'reviewer-2', admin)).toThrow(
+      expect.objectContaining({ code: 'ALREADY_ASSIGNED' }),
+    );
+  });
+
+  it('needs an admin to say who they saw assigned', () => {
+    expect(() => planAssignment(submitted, 'reviewer-2', { allowReassign: true })).toThrow(
+      expect.objectContaining({
+        code: 'VALIDATION_FAILED',
+        details: { fields: [expect.objectContaining({ field: 'expectedAssigneeId' })] },
+      }),
     );
   });
 

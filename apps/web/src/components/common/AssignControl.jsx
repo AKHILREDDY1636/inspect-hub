@@ -97,7 +97,11 @@ function AssignDialog({ report, assign, onClose }) {
         method="dialog"
         onSubmit={(event) => {
           event.preventDefault();
-          assign.mutate(assigneeId, { onSuccess: onClose });
+          // Who had it when the dialog opened: the server refuses if that changed (EC-REV-2).
+          assign.mutate(
+            { assigneeId, expectedAssigneeId: report.assignee?.id ?? null },
+            { onSuccess: onClose },
+          );
         }}
       >
         <h3>{report.assignee ? 'Reassign this report' : 'Assign this report'}</h3>

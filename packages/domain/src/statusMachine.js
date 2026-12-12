@@ -1,4 +1,4 @@
-import { ConflictError, ERROR_CODES } from './errors.js';
+import { ConflictError, ERROR_CODES, ValidationError } from './errors.js';
 
 // When an action may happen (docs/RULES.md §2): one row per transition, T1–T11. The repositories'
 // conditional UPDATEs enforce the same rules in the database (docs/DATA_MODEL.md §8).
@@ -170,8 +170,30 @@ export function planTransition(report, action) {
  *   in_review, other assignee      → 'reassign' (T8) if allowed, else ALREADY_ASSIGNED
  *   any other status               → INVALID_TRANSITION
  * `allowReassign` is true for admins only; whether the actor may assign at all is permissions'.
+ * An admin also says who was assigned when they chose (`expectedAssigneeId`, null for nobody). If
+ * that has changed, it's ALREADY_ASSIGNED: an admin's request never silently turns into a
+ * reassignment because a reviewer claimed the report a moment earlier (EC-REV-2).
  */
-export function planAssignment(report, assigneeId, { allowReassign }) {
+export function planAssignment(report, assigneeId, { allowReassign, expectedAssigneeId }) {
+  const assignable = report.status === 'submitted' || report.status === 'in_review';
+  if (allowReassign && assignable) {
+    if (expectedAssigneeId === undefined) {
+      throw ValidationError.fields([
+        {
+          field: 'expectedAssigneeId',
+          code: 'REQUIRED',
+          message: 'Say who was assigned when you chose: a reviewer, or null for nobody.',
+        },
+      ]);
+    }
+    if ((report.assigneeId ?? null) !== expectedAssigneeId) {
+      throw new ConflictError(
+        ERROR_CODES.ALREADY_ASSIGNED,
+        'Another reviewer has already taken this report.',
+        { assigneeId: report.assigneeId },
+      );
+    }
+  }
   if (report.status === 'in_review') {
     if (report.assigneeId === assigneeId) return { kind: 'none' };
     if (allowReassign) return { kind: 'reassign', transition: planTransition(report, 'reassign') };

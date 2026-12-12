@@ -51,8 +51,8 @@ export function reportsRoutes(deps) {
 
   router.post('/:id/assign', async (req, res) => {
     const id = schemas.parseId(req.params.id);
-    const { assigneeId } = schemas.parseInput(schemas.assign, req.body);
-    const report = await review.assign(deps, req.actor, id, { assigneeId });
+    const input = schemas.parseInput(schemas.assign, req.body);
+    const report = await review.assign(deps, req.actor, id, input);
     res.json(toReportDto(report, req.actor));
   });
 

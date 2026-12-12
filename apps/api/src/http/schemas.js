@@ -44,7 +44,11 @@ export const submitReport = z.object({ version: z.int().positive() });
 export const sendBack = z.object({ reason: z.string().nullable().optional() });
 
 // A reviewer sends {} (themselves); an admin names the reviewer. Who may send what is domain's.
-export const assign = z.object({ assigneeId: z.uuid().optional() });
+// An admin also sends who was assigned when they chose (null for nobody); a reviewer sends neither.
+export const assign = z.object({
+  assigneeId: z.uuid().optional(),
+  expectedAssigneeId: z.uuid().nullable().optional(),
+});
 
 export const decision = z.object({
   decision: z.enum(['approve', 'reject']),

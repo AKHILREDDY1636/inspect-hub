@@ -103,7 +103,7 @@ describe('POST /api/reports/:id/decision (T9, T10, FR-REV-8, FR-REV-9)', () => {
     await agents.admin
       .post(`/api/reports/${report.id}/assign`)
       .set(CSRF)
-      .send({ assigneeId: users.otherReviewer.id });
+      .send({ assigneeId: users.otherReviewer.id, expectedAssigneeId: report.assignee.id });
     const res = await decide(agents.reviewer, report, { decision: 'reject', reason: 'Late' });
     expect(res.status).toBe(403);
     const ok = await decide(agents.otherReviewer, report, { decision: 'approve', reason: 'Fine' });

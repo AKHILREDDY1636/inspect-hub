@@ -128,7 +128,10 @@ describe('a reviewer assigning a report to themselves (T6, FR-REV-5)', () => {
 describe('an admin assigning and reassigning (T7, T8, FR-REV-6, FR-REV-10)', () => {
   it('assigns a submitted report to a reviewer', async () => {
     const report = await createSubmitted(agents.inspector, template.id);
-    const res = await assign(agents.admin, report, { assigneeId: users.otherReviewer.id });
+    const res = await assign(agents.admin, report, {
+      assigneeId: users.otherReviewer.id,
+      expectedAssigneeId: null,
+    });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
       status: 'in_review',
@@ -144,7 +147,10 @@ describe('an admin assigning and reassigning (T7, T8, FR-REV-6, FR-REV-10)', () 
   it('reassigns an in-review report, recording the old and new reviewer (EC-REV-5)', async () => {
     const report = await createSubmitted(agents.inspector, template.id);
     await assign(agents.reviewer, report);
-    const res = await assign(agents.admin, report, { assigneeId: users.otherReviewer.id });
+    const res = await assign(agents.admin, report, {
+      assigneeId: users.otherReviewer.id,
+      expectedAssigneeId: users.reviewer.id,
+    });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
       status: 'in_review',
@@ -161,7 +167,10 @@ describe('an admin assigning and reassigning (T7, T8, FR-REV-6, FR-REV-10)', () 
   it('changes and records nothing when reassigning to the current reviewer', async () => {
     const report = await createSubmitted(agents.inspector, template.id);
     const assigned = await assign(agents.reviewer, report);
-    const res = await assign(agents.admin, report, { assigneeId: users.reviewer.id });
+    const res = await assign(agents.admin, report, {
+      assigneeId: users.reviewer.id,
+      expectedAssigneeId: users.reviewer.id,
+    });
     expect(res.status).toBe(200);
     expect(res.body.version).toBe(assigned.body.version);
     expect(await assignmentEntries(report.id)).toHaveLength(1);
@@ -173,7 +182,10 @@ describe('an admin assigning and reassigning (T7, T8, FR-REV-6, FR-REV-10)', () 
     await assign(await signIn(app, tenant, leaving), report);
     await agents.admin.delete(`/api/users/${leaving.id}`).set(CSRF);
 
-    const res = await assign(agents.admin, report, { assigneeId: users.reviewer.id });
+    const res = await assign(agents.admin, report, {
+      assigneeId: users.reviewer.id,
+      expectedAssigneeId: leaving.id,
+    });
     expect(res.status).toBe(200);
     expect(res.body.assignee.id).toBe(users.reviewer.id);
   });
@@ -182,7 +194,10 @@ describe('an admin assigning and reassigning (T7, T8, FR-REV-6, FR-REV-10)', () 
     const report = await createSubmitted(agents.inspector, template.id);
     const results = await Promise.all([
       assign(agents.reviewer, report),
-      assign(agents.admin, report, { assigneeId: users.otherReviewer.id }),
+      assign(agents.admin, report, {
+        assigneeId: users.otherReviewer.id,
+        expectedAssigneeId: null,
+      }),
     ]);
     expect(results.map((res) => res.status).sort()).toEqual([200, 409]);
     expect(results.find((res) => res.status === 409).body.error.code).toBe('ALREADY_ASSIGNED');
@@ -202,7 +217,10 @@ describe('an admin assigning and reassigning (T7, T8, FR-REV-6, FR-REV-10)', () 
     'refuses %s as assignee with 422 INVALID_REFERENCE, writing nothing (EC-REV-4, EC-TEN-2)',
     async (_, target) => {
       const report = await createSubmitted(agents.inspector, template.id);
-      const res = await assign(agents.admin, report, { assigneeId: await target() });
+      const res = await assign(agents.admin, report, {
+        assigneeId: await target(),
+        expectedAssigneeId: null,
+      });
       expect(res.status).toBe(422);
       expect(res.body.error).toMatchObject({
         code: 'INVALID_REFERENCE',
@@ -212,6 +230,32 @@ describe('an admin assigning and reassigning (T7, T8, FR-REV-6, FR-REV-10)', () 
       expect((await agents.admin.get(`/api/reports/${report.id}`)).body.status).toBe('submitted');
     },
   );
+
+  it('refuses an admin who saw it unassigned once a reviewer has claimed it, writing nothing (EC-REV-2)', async () => {
+    const report = await createSubmitted(agents.inspector, template.id);
+    await assign(agents.reviewer, report);
+    const res = await assign(agents.admin, report, {
+      assigneeId: users.otherReviewer.id,
+      expectedAssigneeId: null,
+    });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatchObject({
+      code: 'ALREADY_ASSIGNED',
+      details: { assigneeId: users.reviewer.id },
+    });
+    expect(await assignmentEntries(report.id)).toHaveLength(1);
+    const after = (await agents.admin.get(`/api/reports/${report.id}`)).body;
+    expect(after.assignee.id).toBe(users.reviewer.id);
+  });
+
+  it('needs an admin to say who they saw assigned, with 422', async () => {
+    const report = await createSubmitted(agents.inspector, template.id);
+    const res = await assign(agents.admin, report, { assigneeId: users.otherReviewer.id });
+    expect(res.status).toBe(422);
+    expect(res.body.error.details.fields).toEqual([
+      expect.objectContaining({ field: 'expectedAssigneeId' }),
+    ]);
+  });
 
   it('needs an assignee with 422', async () => {
     const report = await createSubmitted(agents.inspector, template.id);
