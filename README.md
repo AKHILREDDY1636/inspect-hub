@@ -1,56 +1,84 @@
 # InspectHub
 
-Multi-tenant inspection reports: inspectors fill in reports from a template, one by one or as a CSV upload, and reviewers approve or reject them. Every change is recorded in an audit log.
+Multi-tenant inspection reports: inspectors fill in reports from versioned templates, one at a time or by CSV upload; reviewers claim them and approve or reject them; every change is recorded in an audit log.
 
-The design documents are in [`docs/`](docs/).
+- [DESIGN.md](DESIGN.md): the design write-up, with the architecture, data model, queries and indexes, and answers to the design questions.
+- [`docs/`](docs/): the full specification (requirements, architecture, data model, rules, API, code structure, build plan).
+- [`ai/`](ai/): the AI conversation exports and notes.
 
 ## Run it
 
-Needs Docker with Compose.
+Needs Docker with Compose. One command, from a fresh clone:
 
 ```sh
-cp .env.example .env
-docker compose up --build
+cp .env.example .env && docker compose up --build
 ```
 
-Open <http://localhost:3000>. The API serves the web app and the API (`/api`) from the same origin. Startup migrates the database and loads the demo data. It's safe to run again: the demo data is added only once.
+Open <http://localhost:3000>. The `api` container serves the web app and the API (`/api`) from the same origin.
 
-To start again from an empty database, with fresh demo data:
+**Demo data loads by itself.** Before `api` and `worker` start, the one-shot `migrate` container runs the migrations, sets up the job queue and seeds the demo data. It's safe to run again: the demo data is added only once. To start over from an empty database with fresh demo data:
 
 ```sh
 docker compose down -v && docker compose up --build
 ```
 
-## Demo logins
+`.env.example` holds local-only placeholder passwords. Never commit a real `.env`.
+
+## Demo data and logins
+
+There are two tenants, so you can check that their data stays separate. Each tenant has:
+- one user per role;
+- the *Property inspection* template, version 1 (60 fields) and version 2 (61 fields), in 5 sections;
+- seven demo reports, one or more in every status: a draft, three submitted with roof condition *poor* (for the field filter), one in review, one approved and one rejected.
 
 Every demo user's password is `inspecthub-demo`. These are local demo accounts only.
 
-| Organisation code | Role | Email |
+| Organisation code | Role | Email | Name |
+|---|---|---|---|
+| `acme` | admin | `admin@acme.test` | Ada Admin |
+| `acme` | inspector | `inspector@acme.test` | Ana Inspector |
+| `acme` | reviewer | `reviewer@acme.test` | Rui Reviewer |
+| `globex` | admin | `admin@globex.test` | Gil Admin |
+| `globex` | inspector | `inspector@globex.test` | Ivo Inspector |
+| `globex` | reviewer | `reviewer@globex.test` | Rita Reviewer |
+
+## The demo CSV
+
+[`packages/db/fixtures/demo-import.csv`](packages/db/fixtures/demo-import.csv) is for **Upload CSV**, signed in as an inspector, with the *Property inspection* template. The header row is the template's field keys plus a `reference` column, which must be unique per tenant and template. Its 9 rows give 5 created reports (submitted, ready for review) and 4 failed rows:
+
+| Row | Reference | Outcome |
 |---|---|---|
-| `acme` | admin | `admin@acme.test` |
-| `acme` | inspector | `inspector@acme.test` |
-| `acme` | reviewer | `reviewer@acme.test` |
-| `globex` | admin | `admin@globex.test` |
-| `globex` | inspector | `inspector@globex.test` |
-| `globex` | reviewer | `reviewer@globex.test` |
+| 5 | DEMO-005 | failed: `roof_condition` "awful" isn't an allowed option |
+| 6 | DEMO-006 | failed: `inspected_on` "01/12/2026" isn't `YYYY-MM-DD` |
+| 7 | DEMO-007 | failed: the row has 3 values instead of 27 |
+| 8 | DEMO-002 | failed: the reference appears on an earlier row |
 
-A CSV to upload as the inspector is in [`packages/db/fixtures/demo-import.csv`](packages/db/fixtures/demo-import.csv). It has good rows, bad rows and a duplicate reference.
+Uploading the identical file again creates nothing and shows the earlier import. A copy with changed bytes but the same references is a new import whose rows already imported end up *skipped*.
 
-## Develop
+## Run the tests
 
-Needs Node 24 (see `.nvmrc`).
+Needs Node 24 (see `.nvmrc`) and the `db-test` database from Docker Compose, which keeps its data in memory and starts empty.
 
 ```sh
 npm install
-docker compose up -d                # the stack, including the db-test database
+cp .env.example .env                # if you haven't already: the tests read the db-test URLs from it
+docker compose up -d --wait db-test
+npm test                            # everything: domain and web unit tests, plus API, worker and database tests
+npm run test:unit                   # only the unit tests, no database needed
 npm run lint && npm run format:check
-npm test                            # unit tests, plus API, worker and database tests against db-test
-npm run dev -w @inspecthub/web      # the web app with hot reload on :5173, using the API on :3000
+```
+
+CI (`.github/workflows/ci.yml`) runs lint, the format check and `npm test` on every push.
+
+To work on the UI with hot reload, keep the stack running and start the Vite dev server, which forwards `/api` to port 3000:
+
+```sh
+npm run dev -w @inspecthub/web      # http://localhost:5173
 ```
 
 ## UI checklist
 
-A manual walkthrough against `docker compose up`, in two browser windows (one of them private) signed in as different users. Each line names the requirement it checks ([docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)).
+A manual walkthrough against `docker compose up` on a fresh database (`docker compose down -v` first: the demo CSV can only be imported once), in two browser windows (one of them private) signed in as different users. Each line names the requirement it checks ([docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)).
 
 **The full story**
 
