@@ -5,6 +5,8 @@ import { useMe } from './hooks/useAuth.js';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { ReportPage } from './pages/ReportPage.jsx';
+import { AuditLogPage } from './pages/admin/AuditLogPage.jsx';
+import { UsersPage } from './pages/admin/UsersPage.jsx';
 import { ImportDetailPage } from './pages/inspector/ImportDetailPage.jsx';
 import { ImportUploadPage } from './pages/inspector/ImportUploadPage.jsx';
 import { ImportsPage } from './pages/inspector/ImportsPage.jsx';
@@ -33,6 +35,8 @@ export const router = createBrowserRouter([
       { path: 'reports/new', element: only(['inspector'], <NewReportPage />) },
       { path: 'reports/:id', element: <ReportPage /> },
       { path: 'queue', element: only(['reviewer', 'admin'], <ReviewQueuePage />) },
+      { path: 'users', element: only(['admin'], <UsersPage />) },
+      { path: 'audit', element: only(['admin'], <AuditLogPage />) },
       { path: 'imports', element: only(['inspector', 'admin'], <ImportsPage />) },
       { path: 'imports/new', element: only(['inspector'], <ImportUploadPage />) },
       { path: 'imports/:id', element: only(['inspector', 'admin'], <ImportDetailPage />) },

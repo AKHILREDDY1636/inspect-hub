@@ -1,0 +1,163 @@
+import { LIMITS, ROLES, planRemoval, planRoleChange, validateNewUser } from '@inspecthub/domain';
+import { useState } from 'react';
+import { formatTime } from '../../components/common/format.js';
+import { ErrorMessage } from '../../components/state/ErrorMessage.jsx';
+import { QueryState } from '../../components/state/QueryState.jsx';
+import { useMe } from '../../hooks/useAuth.js';
+import { useAddUser, useChangeRole, useRemoveUser, useUsers } from '../../hooks/useUsers.js';
+
+// Whether a domain rule allows this, without the error: own account and removed users can't change.
+const allowed = (plan) => {
+  try {
+    plan();
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** Users: add, change role, remove (FR-USR-2 to FR-USR-8). The server checks every change. */
+export function UsersPage() {
+  const me = useMe();
+  const users = useUsers();
+  const changeRole = useChangeRole();
+  const remove = useRemoveUser();
+  const actor = me.data.user;
+  const items = users.data?.items ?? [];
+
+  function confirmRemove(user) {
+    if (window.confirm(`Remove ${user.displayName}? They will be signed out and can't sign in.`)) {
+      remove.mutate(user.id);
+    }
+  }
+
+  return (
+    <>
+      <h1>Users</h1>
+      <AddUserForm />
+      <h2>Everyone in {me.data.tenant.name}</h2>
+      <ErrorMessage error={changeRole.error ?? remove.error} />
+      <QueryState query={users} isEmpty={items.length === 0} empty="No users.">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>Added</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((user) => {
+              const editable = allowed(() => planRemoval(actor, user));
+              const busy =
+                (changeRole.isPending && changeRole.variables.id === user.id) ||
+                (remove.isPending && remove.variables === user.id);
+              return (
+                <tr key={user.id}>
+                  <td>{user.displayName}</td>
+                  <td>{user.email}</td>
+                  <td>
+                    <select
+                      aria-label={`Role of ${user.displayName}`}
+                      value={user.role}
+                      disabled={busy || !allowed(() => planRoleChange(actor, user, user.role))}
+                      onChange={(e) => changeRole.mutate({ id: user.id, role: e.target.value })}
+                    >
+                      {ROLES.map((role) => (
+                        <option key={role} value={role}>
+                          {role}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>{user.active ? 'active' : 'removed'}</td>
+                  <td>{formatTime(user.createdAt)}</td>
+                  <td>
+                    {editable && (
+                      <button type="button" disabled={busy} onClick={() => confirmRemove(user)}>
+                        Remove
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </QueryState>
+    </>
+  );
+}
+
+const NEW_USER = { email: '', displayName: '', role: 'inspector', temporaryPassword: '' };
+
+/** Add a user with a temporary password, checked by the same rules the server uses (A-23). */
+function AddUserForm() {
+  const add = useAddUser();
+  const [form, setForm] = useState(NEW_USER);
+  const [errors, setErrors] = useState({});
+  const update = (name) => (event) => setForm({ ...form, [name]: event.target.value });
+
+  const byField = (fields) => Object.fromEntries(fields.map((f) => [f.field, f.message]));
+
+  function submit(event) {
+    event.preventDefault();
+    try {
+      validateNewUser(form);
+    } catch (error) {
+      return setErrors(byField(error.details?.fields ?? []));
+    }
+    setErrors({});
+    return add.mutate(form, {
+      onSuccess: () => setForm(NEW_USER),
+      onError: (error) => setErrors(byField(error.details?.fields ?? [])),
+    });
+  }
+
+  const problem = (name) => errors[name] && <div className="field-error">{errors[name]}</div>;
+  return (
+    <form className="filters" onSubmit={submit} noValidate>
+      <label>
+        Email
+        <input type="email" value={form.email} onChange={update('email')} />
+        {problem('email')}
+      </label>
+      <label>
+        Name
+        <input
+          value={form.displayName}
+          maxLength={LIMITS.DISPLAY_NAME_MAX_LENGTH}
+          onChange={update('displayName')}
+        />
+        {problem('displayName')}
+      </label>
+      <label>
+        Role
+        <select value={form.role} onChange={update('role')}>
+          {ROLES.map((role) => (
+            <option key={role} value={role}>
+              {role}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Temporary password
+        <input
+          type="password"
+          autoComplete="new-password"
+          value={form.temporaryPassword}
+          onChange={update('temporaryPassword')}
+        />
+        {problem('temporaryPassword')}
+      </label>
+      <button type="submit" disabled={add.isPending}>
+        {add.isPending ? 'Adding…' : 'Add user'}
+      </button>
+      {add.error?.code !== 'VALIDATION_FAILED' && <ErrorMessage error={add.error} />}
+    </form>
+  );
+}

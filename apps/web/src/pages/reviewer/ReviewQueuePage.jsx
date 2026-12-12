@@ -1,5 +1,5 @@
 import { availableActions } from '@inspecthub/domain';
-import { Link, useSearchParams } from 'react-router';
+import { Link } from 'react-router';
 import { allItems } from '../../api/cursorPages.js';
 import { AssignControl } from '../../components/common/AssignControl.jsx';
 import { LoadMoreButton } from '../../components/common/LoadMoreButton.jsx';
@@ -9,39 +9,29 @@ import { formatTime } from '../../components/common/format.js';
 import { QueryState } from '../../components/state/QueryState.jsx';
 import { useMe } from '../../hooks/useAuth.js';
 import { useReviewQueue } from '../../hooks/useReviewQueue.js';
-
-// The applied filters live in the address, so Back from a report returns to the same list.
-const readFilters = (params) =>
-  Object.fromEntries(Object.keys(EMPTY_FILTERS).map((name) => [name, params.get(name) ?? '']));
-
-const writeFilters = (filters) =>
-  Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== ''));
+import { filterErrors, useUrlFilters } from '../../hooks/useUrlFilters.js';
 
 /**
- * The review queue for reviewers, and every report for admins (docs/API.md §7): filters, Load
- * more, and assignment from the list. Each row's buttons come from availableActions, the rule the
+ * The review queue for reviewers, and every report for admins (docs/API.md §7): filters kept in
+ * the address, Load more, and assignment from the list. Each row's buttons come from availableActions, the rule the
  * server enforces.
  */
 export function ReviewQueuePage() {
   const me = useMe();
   const { user } = me.data;
-  const [params, setParams] = useSearchParams();
-  const filters = readFilters(params);
-  const queue = useReviewQueue(writeFilters(filters));
+  const [filters, applied, apply] = useUrlFilters(EMPTY_FILTERS);
+  const queue = useReviewQueue(applied);
   const items = allItems(queue);
-  const filterErrors = Object.fromEntries(
-    (queue.error?.details?.fields ?? []).map((problem) => [problem.field, problem.message]),
-  );
 
   return (
     <>
       <h1>{user.role === 'admin' ? 'Reports' : 'Review queue'}</h1>
       <ReportFilters
-        key={params.toString()}
+        key={JSON.stringify(applied)}
         role={user.role}
         filters={filters}
-        errors={filterErrors}
-        onApply={(next) => setParams(writeFilters(next))}
+        errors={filterErrors(queue.error)}
+        onApply={apply}
       />
       <QueryState query={queue} isEmpty={items.length === 0} empty="No reports match.">
         <table>
