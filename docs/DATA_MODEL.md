@@ -468,7 +468,7 @@ The design for later:
 
 ## 6. Indexes
 
-Every index starts with `tenant_id`, because every query is scoped to one tenant. Indexes for the review queue end in `(submitted_at DESC, id DESC)`, so a keyset page is a range scan with no sort.
+Every B-tree index the list queries use starts with `tenant_id`, because every query is scoped to one tenant. Two kinds don't: the GIN index R9 covers `answers` alone (a `jsonb_path_ops` index can't lead with a scalar column without the `btree_gin` extension, and no extensions are used), and the primary keys are on `id`, which lookups by ID and joins use. Indexes for the review queue end in `(submitted_at DESC, id DESC)`, so a keyset page is a range scan with no sort.
 
 ### `reports`
 

@@ -81,7 +81,7 @@ JSONB wins on writes, size and flexibility; the cost is that per-field rules are
 | Report history | `audit_log WHERE tenant_id AND entity_type AND entity_id AND created_at >= report.created_at` | `(tenant_id, entity_type, entity_id, created_at DESC)` |
 | Tenant audit log | `WHERE tenant_id AND created_at` in a window of at most 366 days `AND (created_at, seq) < cursor` | `(tenant_id, created_at DESC, seq DESC)` |
 
-**Why the review list stays fast at 1M reports (200k in the largest tenant), by design:** every index starts with `tenant_id` and ends with the sort key and `id`, so a page is an index range scan that stops after 51 rows, with no Sort node. The cursor is a row comparison, so page 500 costs the same as page 1. There is no `OFFSET` and no `COUNT(*)`; the 51st row only says whether a next page exists. Sort keys are `timestamptz(3)` so a cursor round-trips exactly through a JavaScript `Date`. Every query repeats `status <> 'draft'` literally so the planner can use the partial indexes.
+**Why the review list stays fast at 1M reports (200k in the largest tenant), by design:** every B-tree index the list queries use starts with `tenant_id` and ends with the sort key and `id`, so a page is an index range scan that stops after 51 rows, with no Sort node. The cursor is a row comparison, so page 500 costs the same as page 1. There is no `OFFSET` and no `COUNT(*)`; the 51st row only says whether a next page exists. Sort keys are `timestamptz(3)` so a cursor round-trips exactly through a JavaScript `Date`. Every query repeats `status <> 'draft'` literally so the planner can use the partial indexes.
 
 **Measured** ([docs/perf/explain.md](docs/perf/explain.md)): one tenant with 200,000 reports and ~810,000 audit entries (`packages/db/scripts/generate-scale-data.sql`), after `VACUUM (ANALYZE)`. Each query is the service's own SQL, run as the app role with RLS on; server execution time, warm cache, PostgreSQL 17 in Docker on a laptop:
 
@@ -103,7 +103,7 @@ Paging, the assignee and admin views, history and the audit log are index range 
 - *Worst case:* a rare or absent value, where the walk never fills a page and reads the whole tenant. Its cost grows linearly with the tenant and rises with a cold cache. At 200k reports it's under the 500 ms target, but it's the only query over 100 ms.
 - *Decision:* no fix in the MVP. The next step is the typed side table of filterable values (§6, ARCHITECTURE.md §3.5): ordinary B-tree indexes with real per-value statistics, so the planner picks the right plan for rare and common values alike, and range filters become possible.
 
-Caveats of the measurement: the generated answers are identical apart from two fields, so R9 (11 MB here) is far smaller than real, varied answers would make it; and only one tenant was loaded, so indexes hold one tenant's rows, though every scan starts at `tenant_id`.
+Caveats of the measurement: the generated answers are identical apart from two fields, so R9 (11 MB here) is far smaller than real, varied answers would make it; and only one tenant was loaded, so indexes hold one tenant's rows, though every B-tree index the list queries scan starts at `tenant_id`. Not every index does: the GIN index R9 covers `answers` alone, and the primary keys are on `id` (the plans use `users_pkey` to join names).
 
 ## 5. The design questions
 
