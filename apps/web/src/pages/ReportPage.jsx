@@ -4,7 +4,7 @@ import { useParams } from 'react-router';
 import { HistoryList } from '../components/common/HistoryList.jsx';
 import { ReportActions } from '../components/common/ReportActions.jsx';
 import { StatusBadge } from '../components/common/StatusBadge.jsx';
-import { formatTime } from '../components/common/format.js';
+import { formatTime, reportName } from '../components/common/format.js';
 import { ConflictDialog } from '../components/dialogs/ConflictDialog.jsx';
 import { ReasonDialog } from '../components/dialogs/ReasonDialog.jsx';
 import { TemplateForm } from '../components/form/TemplateForm.jsx';
@@ -51,7 +51,7 @@ function ReportView({ report, query }) {
   return (
     <>
       <h1>
-        {report.template.name} {report.reference ? `· ${report.reference}` : ''}
+        {report.template.name} · {reportName(report)}
         <StaleIndicator query={query} />
       </h1>
       <p>

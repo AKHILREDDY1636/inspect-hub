@@ -2,6 +2,12 @@
 
 export const formatTime = (iso) => (iso ? new Date(iso).toLocaleString() : '—');
 
+/**
+ * A report's name in lists and headings: its reference, which only CSV rows have, or else
+ * "Report" and the start of its ID.
+ */
+export const reportName = (report) => report.reference ?? `Report ${report.id.slice(0, 6)}`;
+
 export const formatStatus = (status) => status.replace('_', ' ');
 
 export const formatValue = (value) => {

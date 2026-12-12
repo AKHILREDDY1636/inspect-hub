@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { allItems } from '../../api/cursorPages.js';
 import { LoadMoreButton } from '../../components/common/LoadMoreButton.jsx';
 import { StatusBadge } from '../../components/common/StatusBadge.jsx';
-import { formatStatus, formatTime } from '../../components/common/format.js';
+import { formatStatus, formatTime, reportName } from '../../components/common/format.js';
 import { QueryState } from '../../components/state/QueryState.jsx';
 import { StaleIndicator } from '../../components/state/StaleIndicator.jsx';
 import { useMyReports } from '../../hooks/useReports.js';
@@ -52,7 +52,7 @@ export function MyReportsPage() {
             {items.map((report) => (
               <tr key={report.id}>
                 <td>
-                  <Link to={`/reports/${report.id}`}>{report.reference ?? 'Untitled'}</Link>
+                  <Link to={`/reports/${report.id}`}>{reportName(report)}</Link>
                 </td>
                 <td>{report.template.name}</td>
                 <td>

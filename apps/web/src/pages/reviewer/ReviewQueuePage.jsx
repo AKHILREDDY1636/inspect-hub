@@ -5,7 +5,7 @@ import { AssignControl } from '../../components/common/AssignControl.jsx';
 import { LoadMoreButton } from '../../components/common/LoadMoreButton.jsx';
 import { EMPTY_FILTERS, ReportFilters } from '../../components/common/ReportFilters.jsx';
 import { StatusBadge } from '../../components/common/StatusBadge.jsx';
-import { formatTime } from '../../components/common/format.js';
+import { formatTime, reportName } from '../../components/common/format.js';
 import { QueryState } from '../../components/state/QueryState.jsx';
 import { StaleIndicator } from '../../components/state/StaleIndicator.jsx';
 import { useMe } from '../../hooks/useAuth.js';
@@ -54,7 +54,7 @@ export function ReviewQueuePage() {
             {items.map((report) => (
               <tr key={report.id}>
                 <td>
-                  <Link to={`/reports/${report.id}`}>{report.reference ?? 'Untitled'}</Link>
+                  <Link to={`/reports/${report.id}`}>{reportName(report)}</Link>
                 </td>
                 <td>{report.template.name}</td>
                 <td>
