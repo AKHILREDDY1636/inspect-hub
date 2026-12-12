@@ -18,9 +18,10 @@ export const CSRF = Object.freeze({ 'X-Requested-With': 'InspectHub' });
 /**
  * The real app on the db-test database, connected as the app role. `knex` may be replaced, to
  * make the database fail on purpose. With `queue: true`, it also gets a started pg-boss (app role,
- * enqueue only) and `ready` resolves once it has started. Call close() in afterAll.
+ * enqueue only) and `ready` resolves once it has started. `webDir` serves a built SPA from that
+ * folder. Call close() in afterAll.
  */
-export function createTestApp({ knex = createKnex(testAppUrl), queue = false } = {}) {
+export function createTestApp({ knex = createKnex(testAppUrl), queue = false, webDir } = {}) {
   const sessionPool = new pg.Pool({ connectionString: testAppUrl, max: 2 });
   const sessionStore = createSessionStore(sessionPool, { pruneIntervalSeconds: false });
   const boss = queue
@@ -31,7 +32,7 @@ export function createTestApp({ knex = createKnex(testAppUrl), queue = false } =
         schedule: false,
       })
     : null;
-  const app = createApp({ knex, sessionStore, boss, config: TEST_CONFIG });
+  const app = createApp({ knex, sessionStore, boss, config: TEST_CONFIG, webDir });
   return {
     app,
     knex,

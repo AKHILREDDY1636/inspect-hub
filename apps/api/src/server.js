@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { APP_ROLE_BOSS_OPTIONS, createKnex } from '@inspecthub/core';
 import pg from 'pg';
 import { PgBoss } from 'pg-boss';
@@ -21,7 +23,17 @@ const boss = new PgBoss({
 boss.on('error', (error) => console.error('pg-boss error', error));
 await boss.start();
 
-const app = createApp({ knex, sessionStore, boss, config });
+// The built SPA, when there is one: the image always has it; `npm start` without a build serves
+// the API alone, and the Vite dev server is used for the UI.
+const webDir = fileURLToPath(new URL('../../web/dist', import.meta.url));
+
+const app = createApp({
+  knex,
+  sessionStore,
+  boss,
+  config,
+  webDir: existsSync(webDir) ? webDir : undefined,
+});
 const server = app.listen(config.port);
 
 async function shutdown() {
