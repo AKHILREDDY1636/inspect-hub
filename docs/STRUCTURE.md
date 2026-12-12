@@ -274,10 +274,12 @@ apps/web/src/
 │   ├── client.js                fetch wrapper (§5.2)
 │   ├── api.js                   the app's client and query client, wired to sign-in and 403 handling
 │   ├── queryClient.js           TanStack Query defaults (§5.4)
-│   └── queryKeys.js             Every query key, from one factory
+│   ├── queryKeys.js             Every query key, from one factory
+│   └── cursorPages.js           Infinite-query options for cursor lists, and allItems across pages
 ├── hooks/                       One file per resource: queries and mutations
 │   ├── useAuth.js      useUsers.js      useTemplates.js
 │   ├── useReports.js   useReviewQueue.js   useImports.js   useAuditLog.js
+│   └── useUrlFilters.js         A list's applied filters, kept in the address (queue, audit log)
 ├── pages/
 │   ├── LoginPage.jsx
 │   ├── ReportPage.jsx           Shared by every role: the form plus the actions in allowedActions
@@ -289,7 +291,8 @@ apps/web/src/
 │   ├── form/        TemplateForm.jsx, FieldInput.jsx, fields/{Text,Number,Date,Select,YesNo}Field.jsx, toAnswers.js
 │   ├── state/       QueryState.jsx, ErrorMessage.jsx, StaleIndicator.jsx, EmptyState.jsx
 │   ├── dialogs/     ReasonDialog.jsx, ConflictDialog.jsx
-│   └── common/      StatusBadge.jsx, LoadMoreButton.jsx, ReportFilters.jsx, HistoryList.jsx
+│   └── common/      StatusBadge.jsx, LoadMoreButton.jsx, ReportFilters.jsx, HistoryList.jsx,
+│                    ReportActions.jsx (assign, decide, send back), AssignControl.jsx (queue rows and report page)
 └── styles.css                   Plain CSS; no component library
 ```
 
