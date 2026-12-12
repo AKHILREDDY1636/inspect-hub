@@ -73,7 +73,7 @@ JSONB wins on writes, size and flexibility; the cost is that per-field rules are
 |---|---|---|
 | Review queue, reviewer (newest submitted) | `WHERE tenant_id AND status <> 'draft' [AND status/template/inspector/assignee/date] AND (submitted_at, id) < cursor ORDER BY submitted_at DESC, id DESC LIMIT 51` | R3 `(tenant_id, submitted_at DESC, id DESC) WHERE status <> 'draft'`; R4–R7 the same with `status`, `assignee_id`, `inspector_id` or `template_id` second |
 | Queue, admin (all reports, newest created) | Same shape on `created_at` | R10 `(tenant_id, created_at DESC, id DESC)` |
-| Field-value filter | `… AND template_version_id IN (…) AND answers @> $json` | R9 `GIN (answers jsonb_path_ops)` |
+| Field-value filter | `… AND template_version_id IN (…) AND answers @> $json` | R9 `GIN (answers jsonb_path_ops)` is there for it; at scale the planner chose the ordered queue index R3 instead (below) |
 | Inspector's own reports | `WHERE tenant_id AND inspector_id ORDER BY created_at DESC, id DESC` | R8 |
 | Save answers | `UPDATE … SET answers, version = version + 1 WHERE id AND version = $v AND status IN ('draft','submitted')` | PK |
 | Claim / decide | `UPDATE … WHERE id AND status = 'submitted' AND assignee_id IS NULL` (claim); `… status = 'in_review' AND assignee_id = $me` (decide) | PK |
@@ -81,9 +81,21 @@ JSONB wins on writes, size and flexibility; the cost is that per-field rules are
 | Report history | `audit_log WHERE tenant_id AND entity_type AND entity_id AND created_at >= report.created_at` | `(tenant_id, entity_type, entity_id, created_at DESC)` |
 | Tenant audit log | `WHERE tenant_id AND created_at` in a window of at most 366 days `AND (created_at, seq) < cursor` | `(tenant_id, created_at DESC, seq DESC)` |
 
-**Why the review list stays fast at 1M reports (200k in the largest tenant):** every index starts with `tenant_id` and ends with the sort key and `id`, so a page is an index range scan that stops after 51 rows, with no Sort node. The cursor is a row comparison, so page 500 costs the same as page 1. There is no `OFFSET` and no `COUNT(*)`; the 51st row only says whether a next page exists. Sort keys are `timestamptz(3)` so a cursor round-trips exactly through a JavaScript `Date`. Every query repeats `status <> 'draft'` literally so the planner can use the partial indexes.
+**Why the review list stays fast at 1M reports (200k in the largest tenant), by design:** every index starts with `tenant_id` and ends with the sort key and `id`, so a page is an index range scan that stops after 51 rows, with no Sort node. The cursor is a row comparison, so page 500 costs the same as page 1. There is no `OFFSET` and no `COUNT(*)`; the 51st row only says whether a next page exists. Sort keys are `timestamptz(3)` so a cursor round-trips exactly through a JavaScript `Date`. Every query repeats `status <> 'draft'` literally so the planner can use the partial indexes.
 
-**Not yet measured.** The scale-data script and the `EXPLAIN (ANALYZE, BUFFERS)` plans planned for Phase 8 haven't been produced, so the 500 ms target (NFR-PERF-8) is met *by design*, not yet *by measurement*. The demo data is too small for plans to mean anything.
+**Measured** ([docs/perf/explain.md](docs/perf/explain.md)): one tenant with 200,000 reports and ~810,000 audit entries (`packages/db/scripts/generate-scale-data.sql`), after `VACUUM (ANALYZE)`. Each query is the service's own SQL, run as the app role with RLS on; server execution time, warm cache, PostgreSQL 17 in Docker on a laptop:
+
+| Query | Execution | Index |
+|---|---|---|
+| Reviewer queue, page 1 / page 2 / page 500 | 0.10 / 0.13 / 0.11 ms | R3 `reports_queue_all_idx`, no Sort node |
+| Assignee filter | 0.10 ms | R5 `reports_assignee_idx` |
+| Admin queue, page 1 | 0.10 ms | R10 `reports_created_idx` |
+| `roof_condition = poor` (15% of reports) | 0.30 ms | R3, checking `answers` row by row; stops after ~280 rows |
+| A field value no report has | **~190 ms** (up to ~280 ms) | R3, all ~180,000 non-draft rows filtered; R9 not used |
+| Report history | 0.03 ms | `audit_log_entity_idx` |
+| Tenant audit log, last 30 days | 0.08 ms | `audit_log_tenant_time_idx` |
+
+Paging, the assignee and admin views, history and the audit log are index range scans that stop after one page, so page 500 costs the same as page 1, far under the 500 ms target (NFR-PERF-8). The field filter is the exception: Postgres guesses that `@>` matches 1% of rows, so it prefers walking the ordered index and testing each row. That's the cheapest plan for a common value, but a rare or absent value makes it read the whole tenant: within the 500 ms target, but the one query over 100 ms, and it grows with the tenant (§6). Caveats: the generated answers are identical apart from two fields, so R9 (11 MB here) is far smaller than real, varied answers would make it; and only one tenant was loaded, so indexes hold one tenant's rows, though every scan starts at `tenant_id`.
 
 ## 5. The design questions
 
@@ -106,7 +118,7 @@ JSONB wins on writes, size and flexibility; the cost is that per-field rules are
 ## 6. Where the design wouldn't hold at the target scale
 
 - **R9 (GIN on all answers) is the main trade-off.** At ~1M reports × ~80 filled fields it holds ~80M entries, though only a few fields are ever filtered on. Every save rewrites a report's entries, slowing saves and growing the GIN pending list between vacuums. It was kept because it needs no per-field setup. Next: a `filter_values` JSONB column holding only fields marked `filterable`, with the GIN index there; for ranges, a typed side table `(tenant_id, template_id, field_key, value_num, value_date, value_text, report_id)` with B-trees.
-- **The planner can't estimate `@>`.** For a rare value combined with a broad filter, it may walk the ordered template index (R7) and test `answers` row by row through a 200k-report tenant, possibly hundreds of milliseconds. Unmeasured; the side table is the fix if plans show it.
+- **The planner can't estimate `@>`, and it shows.** Measured: a field value no report has takes ~190 ms in the 200k-report tenant, because the planner walks the ordered queue index and tests `answers` row by row instead of using R9 (docs/perf/explain.md). It's under the 500 ms target today but grows linearly with the tenant, and gets worse with a cold cache. Fixes: a query shape that runs R9 first and then sorts the matches (fast for rare values, but it sorts every match for a common one, so it needs a choice between the two plans), or the typed side table below, whose B-tree statistics give the planner real estimates.
 - **Filter combinations without a matching index** (e.g. inspector + date range + status) use one index and filter the rest: fine when one condition is selective, slow when none is.
 - **No partitioning.** `audit_log` is one table: ~50k events/day is ~55M rows in 3 years. The indexed queries stay fast, but retention doesn't: removing old rows means deleting millions (which the triggers forbid anyway). Monthly range partitions, created ahead by an owner-owned function and detached for archiving, are designed (DATA_MODEL.md §5.7) but not built. `reports` isn't partitioned either; at ~3–4 GB plus indexes it fits one managed instance.
 - **Uploaded files in `bytea`:** fine at ~5 imports a day per tenant; they belong in object storage in production.
@@ -123,7 +135,7 @@ The full list, with risks, is REQUIREMENTS.md A-1 to A-28; all are still to be c
 
 ## 8. What I'd do next
 
-1. **Measure:** the scale-data script (~1M reports, 200k in one tenant, ~5M audit rows), `EXPLAIN (ANALYZE, BUFFERS)` for the queue's page 1 and page 500, the field filter, a history and the tenant log, then add indexes only where plans show a need.
+1. **Fix the rare-value field filter** (the one measured query over 100 ms, §4), then repeat the measurements with varied answers and several tenants loaded, and a cold cache.
 2. **Shrink R9:** `filterable` fields in templates, a `filter_values` column with the GIN index on it, and the typed side table for range filters.
 3. **Partition `audit_log` by month,** with an archive path for months past retention.
 4. **Security hardening:** sign-in rate limiting and login auditing, forced password change and reset by email, optional OIDC.
