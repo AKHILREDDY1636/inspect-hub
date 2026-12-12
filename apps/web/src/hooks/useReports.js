@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/api.js';
+import { cursorPages } from '../api/cursorPages.js';
 import { queryKeys } from '../api/queryKeys.js';
 
 export function useReport(id) {
@@ -12,12 +13,6 @@ export function useReportHistory(id) {
     queryFn: () => api.get(`/reports/${id}/history`),
   });
 }
-
-/** Pages of a cursor list; changing the filters changes the key, so paging starts over. */
-export const cursorPages = {
-  initialPageParam: undefined,
-  getNextPageParam: (page) => page.nextCursor ?? undefined,
-};
 
 export function useMyReports(filters) {
   return useInfiniteQuery({

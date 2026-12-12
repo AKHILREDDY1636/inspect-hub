@@ -2,7 +2,9 @@ import { diffAnswers, validateAnswers } from '@inspecthub/domain';
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { HistoryList } from '../components/common/HistoryList.jsx';
-import { formatStatus, formatTime } from '../components/common/format.js';
+import { ReportActions } from '../components/common/ReportActions.jsx';
+import { StatusBadge } from '../components/common/StatusBadge.jsx';
+import { formatTime } from '../components/common/format.js';
 import { ReasonDialog } from '../components/dialogs/ReasonDialog.jsx';
 import { TemplateForm } from '../components/form/TemplateForm.jsx';
 import { fromAnswers, toAnswers } from '../components/form/toAnswers.js';
@@ -47,7 +49,7 @@ function ReportView({ report }) {
         {report.template.name} {report.reference ? `· ${report.reference}` : ''}
       </h1>
       <p>
-        Status: <strong>{formatStatus(report.status)}</strong> · version {report.version} · template
+        <StatusBadge status={report.status} /> · version {report.version} · template
         version {report.templateVersion} · inspector {report.inspector.displayName}
         {report.assignee && ` · assigned to ${report.assignee.displayName}`}
         <br />
@@ -56,6 +58,7 @@ function ReportView({ report }) {
           decided {formatTime(report.decidedAt)}
         </small>
       </p>
+      <ReportActions report={report} />
       <QueryState query={version}>
         {version.data && <ReportEditor report={report} definition={version.data.definition} />}
       </QueryState>
