@@ -35,8 +35,8 @@ export function useCreateReport() {
 
 /**
  * A change to one report. On success the report the server returned goes straight into the cache,
- * and the lists and history that show it are refetched. On a 409, the report is refetched so the
- * screen can show what changed.
+ * and the lists and history that show it are refetched. On a 409, the report and the queue are
+ * refetched so the screen shows what changed, such as someone else claiming it (EC-REV-1).
  */
 function useReportMutation(id, mutationFn) {
   const queryClient = useQueryClient();
@@ -49,7 +49,9 @@ function useReportMutation(id, mutationFn) {
       queryClient.invalidateQueries({ queryKey: ['reviewQueue'] });
     },
     onError: (error) => {
-      if (error.status === 409) queryClient.invalidateQueries({ queryKey: queryKeys.report(id) });
+      if (error.status !== 409) return;
+      queryClient.invalidateQueries({ queryKey: queryKeys.report(id) });
+      queryClient.invalidateQueries({ queryKey: ['reviewQueue'] });
     },
   });
 }

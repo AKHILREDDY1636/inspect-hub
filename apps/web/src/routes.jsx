@@ -10,6 +10,7 @@ import { ImportUploadPage } from './pages/inspector/ImportUploadPage.jsx';
 import { ImportsPage } from './pages/inspector/ImportsPage.jsx';
 import { MyReportsPage } from './pages/inspector/MyReportsPage.jsx';
 import { NewReportPage } from './pages/inspector/NewReportPage.jsx';
+import { ReviewQueuePage } from './pages/reviewer/ReviewQueuePage.jsx';
 
 // Each role's start page.
 const HOME = { inspector: '/reports', reviewer: '/queue', admin: '/queue' };
@@ -31,6 +32,7 @@ export const router = createBrowserRouter([
       { path: 'reports', element: only(['inspector'], <MyReportsPage />) },
       { path: 'reports/new', element: only(['inspector'], <NewReportPage />) },
       { path: 'reports/:id', element: <ReportPage /> },
+      { path: 'queue', element: only(['reviewer', 'admin'], <ReviewQueuePage />) },
       { path: 'imports', element: only(['inspector', 'admin'], <ImportsPage />) },
       { path: 'imports/new', element: only(['inspector'], <ImportUploadPage />) },
       { path: 'imports/:id', element: only(['inspector', 'admin'], <ImportDetailPage />) },
