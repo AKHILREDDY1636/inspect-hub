@@ -17,11 +17,11 @@
 ⏺ The shell picked up an old Node. Let me check the version and retry with Node
   24.
 
-⏺ Bash(which node; node -v; cat .nvmrc 2>/dev/null; ls ~/.nvm/versions/node
+⏺ Bash(which node; node -v; cat .nvmrc 2>/dev/null; ls /Users/me/.nvm/versions/node
       2>/dev/null; ls /opt/homebrew/opt | grep -i node)
   ⎿  No matches found
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && node -v && npm run
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && node -v && npm run
       lint 2>&1 | tail -5 && npm run test:unit 2>&1 | tail -8 && docker compose
       ps 2>&1 | ta…)
   ⎿  (No output)
@@ -29,7 +29,7 @@
 ⏺ Lint and unit tests pass. Next I'll start the test database to run the full
   suite, including Phase 2's database tests.
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && ls -a | grep env;
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && ls -a | grep env;
       docker compose up -d --wait db-test 2>&1 | tail -3 && npm test 2>&1 | tail
       -8)
   ⎿  (No output)
@@ -164,7 +164,7 @@
   ⎿  (No output)
   ⎿  (timeout 5m)
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npm test 2>&1 |
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npm test 2>&1 |
       tail -6; docker exec inspect-hub-db-1 psql -U inspecthub_app -d inspecthub
       -Atc "select c…)
   ⎿  (No output)
@@ -490,12 +490,12 @@
 ⏺ Before writing code I'll install the 4a dependencies, all from the CLAUDE.md
   stack list.
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && for p in express
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && for p in express
       express-session connect-pg-simple helmet pino-http argon2 pg-boss zod
       supertest; do echo…)
   ⎿  (No output)
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npm install -w
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npm install -w
       @inspecthub/core argon2@^0.45.2 @inspecthub/domain@0.0.0 2>&1 | tail -3 &&
       npm install -w…)
   ⎿  (No output)
@@ -505,7 +505,7 @@
   check it loads without the script.
 
 ⏺ Bash(cd /Users/me/Desktop/inspect-hub/packages/core && export
-      PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && node -e
+      PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && node -e
       "import('argon2').then(async a=>{const h=awai…)
   ⎿  (No output)
 
@@ -691,7 +691,7 @@
 ⏺ The root-level setup might also run for npm run test:unit, which must work
   without a database. I'll test that.
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH &&
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH &&
       DATABASE_URL_TEST_OWNER=postgres://x:y@127.0.0.1:1/none npx vitest run
       --project domain 2>&1 | tail -5)
   ⎿  (No output)
@@ -884,7 +884,7 @@
   tests. Next I'll confirm the unit tests still run without a database, and add
   COOKIE_SECURE to .env.example (doc fix 5).
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH &&
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH &&
       DATABASE_URL_TEST_OWNER=postgres://x:y@127.0.0.1:1/none npm run test:unit
       2>&1 | grep -E "Tests|Errors";…)
   ⎿  (No output)
@@ -900,7 +900,7 @@
   not the account exists (EC-USR-5).
 
 ⏺ Bash(cd /Users/me/Desktop/inspect-hub/packages/core && export
-      PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && node -e
+      PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && node -e
       "import('argon2').then(async a=>console.log(a…)
   ⎿  (No output)
 
@@ -962,7 +962,7 @@
        8 const { app, knex } = harness;
      … +191 lines (ctrl+o to expand)
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npx vitest run
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npx vitest run
       --project api 2>&1 | grep -vE "^\s*$" | tail -40; npx eslint apps packages
       test 2>&1 | tai…)
   ⎿  (No output)
@@ -1034,7 +1034,7 @@
        8 const { app, knex } = harness;
      … +308 lines (ctrl+o to expand)
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npx vitest run
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npx vitest run
       --project api 2>&1 | grep -vE "^\s*$" | grep -E "Tests|×|Error|expected|❯
       test" | head -30)
   ⎿  (No output)
@@ -1042,7 +1042,7 @@
 
 ⏺ All 42 pass. Next, lint, format, the full suite, then the users commit.
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npx prettier
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npx prettier
       --write apps/api packages/core/src packages/domain/src >/dev/null && npm
       run lint 2>&1 | tai…)
   ⎿  (No output)
@@ -1108,7 +1108,7 @@
       9 import { createTenant } from './factories.js';
      … +197 lines (ctrl+o to expand)
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npx vitest run
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npx vitest run
       --project core 2>&1 | grep -E "Tests|×|Error|expected" | head -20)
   ⎿  (No output)
   ⎿  (timeout 3m)
@@ -1125,7 +1125,7 @@
 ⏺ All 83 pass. Next, the full checks and the templates commit. The async fix to
   the users service goes into this commit, and the message says so.
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npx prettier
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npx prettier
       --write packages >/dev/null && npm run lint 2>&1 | tail -2 && npm run
       format:check 2>&1 | ta…)
   ⎿  (No output)
@@ -1154,7 +1154,7 @@
 
 ⏺ The seed tests pass. Next, the full checks and the seed commit.
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npx prettier
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npx prettier
       --write packages vitest.config.js >/dev/null && npm run lint 2>&1 | tail
       -2 && npm run forma…)
   ⎿  (No output)
@@ -1239,12 +1239,12 @@
 ⏺ The diff is just my edits; prettier ignores docs. Next I'll run the real npm
   run db:setup against the fresh dev database, twice.
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npm run db:setup
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npm run db:setup
       2>&1 | tail -2 && npm run db:setup 2>&1 | tail -1)
   ⎿  (No output)
   ⎿  (timeout 3m)
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npm test 2>&1 |
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npm test 2>&1 |
       grep -E "Test Files|Tests|FAIL" && git add apps/api/src/server.js
       docker/postgres/init/01…)
   ⎿  (No output)
@@ -1547,7 +1547,7 @@
        8   createDraft,
      … +448 lines (ctrl+o to expand)
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npx vitest run
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npx vitest run
       --project api test/reports.test.js 2>&1 | grep -vE "^\s*$" | grep -E
       "Tests|×|Error|expect…)
   ⎿  (No output)
@@ -1556,7 +1556,7 @@
 ⏺ Saving completeAnswers() fails, so saved.body.report is undefined. I'll see
   what the API returns for it.
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && cat >
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && cat >
       /private/tmp/claude-145442810/s/709268547170/scratchpad/dbg.mjs <<'EOF'
       import { validateAnswers, v…)
   ⎿  (No output)
@@ -1572,7 +1572,7 @@
 ⏺ All 38 pass. Next, the full checks and the first reports commit. It also
   carries the report.listMine permission and the RULES.md row.
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npx prettier
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npx prettier
       --write apps packages >/dev/null && npm run lint 2>&1 | grep -E
       "error|problem" ; npm run fo…)
   ⎿  (No output)
@@ -1593,7 +1593,7 @@
 
 ⏺ All 11 pass. Next, the full checks and the history commit.
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npm run lint 2>&1
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npm run lint 2>&1
       | grep -E "error|problem"; npm run format:check 2>&1 | tail -1 && npm test
       2>&1 | grep…)
   ⎿  (No output)
@@ -1605,7 +1605,7 @@
   ⎿  (No output)
   ⎿  (timeout 3m)
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npm run lint 2>&1
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npm run lint 2>&1
       | grep -E "error|problem"; npm run format:check 2>&1 | tail -1 && npm test
       2>&1 | grep…)
   ⎿  (No output)
@@ -1640,7 +1640,7 @@
 ⏺ All 462 pass. Several tests race requests against each other, so I'll run the
   whole suite three more times to check for flakiness before committing.
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && for i in 1 2 3; do
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && for i in 1 2 3; do
       npm test 2>&1 | grep -E "Tests |FAIL|×"; done)
   ⎿  (No output)
   ⎿  (timeout 10m)
@@ -1663,7 +1663,7 @@
   old inspecthub:local image failed because a stopped container still references
   it. I'll find that container after the curl flow. · summary
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH &&
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH &&
       S=/private/tmp/claude-145442810/s/709268547170/scratchpad && node
       --input-type=module -e "
       import { prope…)
@@ -2201,7 +2201,7 @@
   ⎿  (No output)
   ⎿  (timeout 5m)
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npm run lint 2>&1
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npm run lint 2>&1
       | grep -E "error|problem"; npm run format:check 2>&1 | tail -1; git add
       packages/db/mig…)
   ⎿  (No output)
@@ -2257,7 +2257,7 @@
        9   createUser,
      … +284 lines (ctrl+o to expand)
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npx prettier
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npx prettier
       --write apps packages >/dev/null && npx vitest run --project api
       test/reviewQueue.test.js te…)
   ⎿  (No output)
@@ -2265,7 +2265,7 @@
 
 ⏺ All 68 pass. Next, the full checks and the queue commit.
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npm run lint 2>&1
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npm run lint 2>&1
       | grep -E "error|problem"; npm run format:check 2>&1 | tail -1 && npm test
       2>&1 | grep…)
   ⎿  (No output)
@@ -2356,7 +2356,7 @@
        9   createUser,
      … +208 lines (ctrl+o to expand)
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npx prettier
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npx prettier
       --write apps packages >/dev/null && npx vitest run --project api --project
       domain test/assig…)
   ⎿  (No output)
@@ -2364,7 +2364,7 @@
 
 ⏺ All 23 pass. Next, the full checks and the assignment commit.
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npm run lint 2>&1
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npm run lint 2>&1
       | grep -E "error|problem"; npm run format:check 2>&1 | tail -1 && npm test
       2>&1 | grep…)
   ⎿  (No output)
@@ -2377,7 +2377,7 @@
   ⎿  (No output)
   ⎿  (timeout 3m)
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npm run lint 2>&1
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npm run lint 2>&1
       | grep -E "error|problem"; npm run format:check 2>&1 | tail -1 && npm test
       2>&1 | grep…)
   ⎿  (No output)
@@ -2413,7 +2413,7 @@
       def rep(p, old, new):…)
   ⎿  No matches found
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npm run lint 2>&1
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npm run lint 2>&1
       | grep -E "error|problem"; npm run format:check 2>&1 | tail -1 && npm test
       2>&1 | grep…)
   ⎿  (No output)
@@ -2448,7 +2448,7 @@
        8 const { app, knex } = harness;
      … +153 lines (ctrl+o to expand)
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npx prettier
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npx prettier
       --write apps packages >/dev/null && npx vitest run --project api
       test/auditLog.test.js 2>&1…)
   ⎿  Error: Exit code 2
@@ -2521,7 +2521,7 @@
 ⏺ The db tests pass with the new counts. Next, the full checks and the seed
   commit.
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npm run lint 2>&1
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npm run lint 2>&1
       | grep -E "error|problem"; npm run format:check 2>&1 | tail -1 && npm test
       2>&1 | grep…)
   ⎿  (No output)
@@ -2546,7 +2546,7 @@
 ⏺ All 54 pass. The new code adds several more races, so I'll run the whole suite
   three times before committing.
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npm run lint 2>&1
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npm run lint 2>&1
       | grep -E "error|problem"; npm run format:check 2>&1 | tail -1; for i in 1
       2 3; do npm…)
   ⎿  (No output)

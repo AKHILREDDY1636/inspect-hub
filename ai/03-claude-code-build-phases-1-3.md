@@ -2402,29 +2402,29 @@
 
 ❯ Go.
 
-⏺ Bash(source ~/.nvm/nvm.sh && nvm install 24 >/dev/null 2>&1; nvm use 24
+⏺ Bash(source /Users/me/.nvm/nvm.sh && nvm install 24 >/dev/null 2>&1; nvm use 24
       >/dev/null && node --version && npm --version && which node)
   ⎿  Error: Exit code 3
      N/A: version "24 -> N/A" is not yet installed.
 
      You need to run "nvm install 24" to install it before using it.
 
-⏺ Bash(source ~/.nvm/nvm.sh && nvm --version && nvm install 24 2>&1 | tail -20)
+⏺ Bash(source /Users/me/.nvm/nvm.sh && nvm --version && nvm install 24 2>&1 | tail -20)
   ⎿  (No output)
   ⎿  (timeout 5m)
 
-⏺ Bash(source ~/.nvm/nvm.sh && nvm ls-remote 2>&1 | tail -5; curl -sS -o
+⏺ Bash(source /Users/me/.nvm/nvm.sh && nvm ls-remote 2>&1 | tail -5; curl -sS -o
       /dev/null -w "%{http_code}\n" https://nodejs.org/dist/index.json)
   ⎿  (No output)
   ⎿  (timeout 1m)
 
-⏺ Bash(source ~/.nvm/nvm.sh && echo "mirror=$NVM_NODEJS_ORG_MIRROR";
+⏺ Bash(source /Users/me/.nvm/nvm.sh && echo "mirror=$NVM_NODEJS_ORG_MIRROR";
       nvm_download -L -s "https://nodejs.org/dist/index.tab" -o - 2>&1 | head
       -3; env | grep -i proxy |…)
   ⎿  (No output)
   ⎿  (timeout 1m)
 
-⏺ Bash(source ~/.nvm/nvm.sh && V=$(nvm_download -L -s
+⏺ Bash(source /Users/me/.nvm/nvm.sh && V=$(nvm_download -L -s
       "https://nodejs.org/dist/index.tab" -o - | awk -F'\t' '$1 ~
       /^v24\.[0-9]+\.[0-9]+$/ {print $1; exit}'); echo "lat…)
   ⎿  Running in the background (↓ to manage)
@@ -2559,8 +2559,8 @@
 
   Listed 1 directory (ctrl+o to expand)
 
-⏺ Bash(ls -la ~/.nvm/versions/node/v24.24.0/bin 2>&1 | head;
-      ~/.nvm/versions/node/v24.24.0/bin/node --version 2>&1)
+⏺ Bash(ls -la /Users/me/.nvm/versions/node/v24.24.0/bin 2>&1 | head;
+      /Users/me/.nvm/versions/node/v24.24.0/bin/node --version 2>&1)
   ⎿  (No output)
 
 ⏺ Node 24.24.0 is installed and runs; nvm's own finishing steps are still

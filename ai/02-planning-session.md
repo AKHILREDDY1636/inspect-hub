@@ -2222,8 +2222,8 @@
   tests, never weaken a test to pass, commit with the planned messages, don't
   push. When I correct you, append a line to ai/AI_NOTES_LOG.md.
 
-⏺ Write(~/Desktop/Graphai/CLAUDE.md)
-  ⎿  Wrote 105 lines to ~/Desktop/Graphai/CLAUDE.md
+⏺ Write(/Users/me/Desktop/Graphai/CLAUDE.md)
+  ⎿  Wrote 105 lines to /Users/me/Desktop/Graphai/CLAUDE.md
        1 # CLAUDE.md — InspectHub
        2
        3 Rules for every session in this repository. The design documents

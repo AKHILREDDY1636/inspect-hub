@@ -39,7 +39,7 @@
 ⏺ Bash(git show --stat HEAD HEAD~1 | grep -v "^ *$" && cat README.md)
   ⎿  Error: Exit code 1
      commit b605fcd340456102d635c7648d69ffeb039f99e0
-     Author: Akhil Reddy <<me>>
+     Author: <me>
      Date:   Sat Dec 12 04:25:28 2026 +0530
          feat(web): render the report form from the template with shared
      validation
@@ -127,7 +127,7 @@
 ⏺ Now lint, the unit tests and the build.
 
 ⏺ Bash(cd /Users/me/Desktop/inspect-hub && export
-      PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && node -v && npm run lint
+      PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && node -v && npm run lint
       2>&1 | tail -20 && npm run build -w @inspec…)
   ⎿  (No output)
 
@@ -144,7 +144,7 @@
   for this MVP. I'm running the full test suite now that the Compose stack is
   up. · summary
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npm test 2>&1 |
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npm test 2>&1 |
       tail -8)
   ⎿  (No output)
   ⎿  (timeout 5m)
@@ -172,14 +172,14 @@
   same field and code twice, so I'll key its errors by position instead. Then
   I'll commit.
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && python3 - <<'EOF'
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && python3 - <<'EOF'
       p='apps/web/src/pages/inspector/ImportDetailPage.jsx'…)
   ⎿  (No output)
 
 ⏺ The react ESLint plugin isn't installed, so that disable comment isn't needed.
   I'll remove it.
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && python3 - <<'EOF'
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && python3 - <<'EOF'
       p='apps/web/src/pages/inspector/ImportDetailPage.jsx'…)
   ⎿  (No output)
 
@@ -224,7 +224,7 @@
   ⎿  (No output)
 
 ⏺ Bash(cd /Users/me/Desktop/inspect-hub && export
-      PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npm run lint 2>&1 | tail
+      PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npm run lint 2>&1 | tail
       -8 && npm run build -w @inspecthub/web 2>&…)
   ⎿  (No output)
 
@@ -352,7 +352,7 @@
 ⏺ The repo has format:check, and CI probably runs it, so I'll run it across the
   whole repo as well.
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npm run
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npm run
       format:check 2>&1 | tail -5; grep -n "format" .github/workflows/*.yml)
   ⎿  (No output)
 
@@ -360,7 +360,7 @@
   CI's format check. From now on I'll run format:check before each commit, along
   with lint and tests, and next I'm running the full suite. · summary
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npm test 2>&1 |
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npm test 2>&1 |
       grep -E "Test Files|Tests |FAIL" | head)
   ⎿  (No output)
   ⎿  (timeout 5m)
@@ -552,7 +552,7 @@
 
 ⏺ Now the full checks before the last commit.
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npm run lint 2>&1
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npm run lint 2>&1
       | tail -3 && npm run format:check 2>&1 | tail -2 && npm test 2>&1 | grep
       -E "Test Files…)
   ⎿  (No output)
@@ -632,7 +632,7 @@
       p='docs/STRUCTURE.md'…)
   ⎿  (No output)
 
-⏺ Bash(export PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npm run lint
+⏺ Bash(export PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npm run lint
       >/dev/null 2>&1 && echo lint ok && npm test 2>&1 | grep -E "Test
       Files|Tests " && git add do…)
   ⎿  (No output)
@@ -1183,7 +1183,7 @@
 ⏺ Next: format, lint, build and tests, then screenshots to check how it looks.
 
 ⏺ Bash(cd /Users/me/Desktop/inspect-hub && export
-      PATH=~/.nvm/versions/node/v24.24.0/bin:$PATH && npx prettier --write
+      PATH=/Users/me/.nvm/versions/node/v24.24.0/bin:$PATH && npx prettier --write
       apps/web/src >/dev/null && npm run lint 2>&1 |…)
   ⎿  (No output)
   ⎿  (timeout 5m)
