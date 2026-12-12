@@ -409,7 +409,7 @@ The design this plan builds is in [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODE
 **Goal:** proof that the design holds at the target scale, and every deliverable the brief asks for.
 
 **Tasks**
-- **Generate scale data** (`generate-scale-data.sql`: about 1M reports, 200k of them in one tenant, and 5M audit rows), then `ANALYZE`. Capture `EXPLAIN (ANALYZE, BUFFERS)` for:
+- **Generate scale data** (`generate-scale-data.sql`: 200k reports in one tenant, the largest tenant's size, with their audit entries, about 810k rows), then `ANALYZE`. *Changed in Phase 8: one tenant at the target's largest size instead of 1M reports across tenants; every index starts with `tenant_id`, so other tenants' rows add index size but not rows scanned.* `explain-queries.js` records the plans in `docs/perf/explain.md`. Capture `EXPLAIN (ANALYZE, BUFFERS)` for:
   - the queue's first page and page 500;
   - the queue with the field filter;
   - a report's history;

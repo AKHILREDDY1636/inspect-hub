@@ -405,7 +405,8 @@ packages/db/
 │                                                  reports. A failure in step 2 needs docker compose down -v to reseed.
 │                                                  Passwords in README.md.
 └── scripts/
-    └── generate-scale-data.sql                    About 1M reports and 5M audit rows, for EXPLAIN only; never in seeds
+    ├── generate-scale-data.sql                    200k reports in one tenant and their audit entries, for EXPLAIN only; never in seeds
+    └── explain-queries.js                         EXPLAIN (ANALYZE, BUFFERS) of the services' own SQL → docs/perf/explain.md
 ```
 
 **The seed uses the `core` services, not raw inserts.** Demo data then goes through the same validation and audit as real data, and the seed doubles as a smoke test of the services.
