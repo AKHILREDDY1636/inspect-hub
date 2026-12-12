@@ -3,12 +3,19 @@ import { Link, useLocation, useParams } from 'react-router';
 import { allItems } from '../../api/cursorPages.js';
 import { LoadMoreButton } from '../../components/common/LoadMoreButton.jsx';
 import { StatusBadge } from '../../components/common/StatusBadge.jsx';
-import { formatTime } from '../../components/common/format.js';
+import { Time } from '../../components/common/Time.jsx';
+import { PageHeader } from '../../components/layout/PageHeader.jsx';
 import { QueryState } from '../../components/state/QueryState.jsx';
 import { StaleIndicator } from '../../components/state/StaleIndicator.jsx';
 import { importFinished, useImport, useImportRows } from '../../hooks/useImports.js';
 
 const OUTCOMES = ['failed', 'skipped', 'created'];
+
+// A row's errors on one line, "field: message; …", for the cell and its tooltip.
+const problemText = (row) =>
+  (row.errors ?? [])
+    .map((error) => (error.field ? `${error.field}: ${error.message}` : error.message))
+    .join('; ') || undefined;
 
 /**
  * One import: progress while it runs, polled from the server so a reload keeps it (EC-BLK-16,
@@ -24,26 +31,56 @@ export function ImportDetailPage() {
     <QueryState query={job}>
       {item && (
         <>
-          <h1>
-            Import: {item.fileName}
-            {importFinished(item.status) && <StaleIndicator query={job} />}
-          </h1>
+          <PageHeader
+            back="/imports"
+            title={`Import: ${item.fileName}`}
+            status={importFinished(item.status) && <StaleIndicator query={job} />}
+            meta={
+              <>
+                <StatusBadge status={item.status} />
+                <span>
+                  {item.template.name}, template v{item.templateVersion}
+                </span>
+                <span>Uploaded by {item.uploadedBy.displayName}</span>
+                <span>
+                  <Time value={item.createdAt} />
+                </span>
+              </>
+            }
+          />
           {state?.existingImport && (
             <p className="banner info">
               This file was uploaded before, so nothing new was created. This is the earlier import.
             </p>
           )}
-          <p>
-            <StatusBadge status={item.status} /> · {item.template.name}, template version{' '}
-            {item.templateVersion} · uploaded by {item.uploadedBy.displayName},{' '}
-            {formatTime(item.createdAt)}
-          </p>
-          <progress value={item.processedRows} max={item.totalRows} /> {item.processedRows} of{' '}
-          {item.totalRows} rows processed
-          <p>
-            Created {item.createdCount} · failed {item.failedCount} · skipped {item.skippedCount}
-            {item.finishedAt && ` · finished ${formatTime(item.finishedAt)}`}
-          </p>
+          <div className="card progress-card">
+            <div className="progress-row">
+              <progress value={item.processedRows} max={item.totalRows} />
+              <span className="num">
+                {item.processedRows} of {item.totalRows} rows processed
+              </span>
+            </div>
+            <dl className="stats">
+              <div>
+                <dt>Created</dt>
+                <dd className="num">{item.createdCount}</dd>
+              </div>
+              <div>
+                <dt>Failed</dt>
+                <dd className="num">{item.failedCount}</dd>
+              </div>
+              <div>
+                <dt>Skipped</dt>
+                <dd className="num">{item.skippedCount}</dd>
+              </div>
+              <div>
+                <dt>Finished</dt>
+                <dd>
+                  <Time value={item.finishedAt} />
+                </dd>
+              </div>
+            </dl>
+          </div>
           {item.error && <p className="error">The import stopped: {item.error}</p>}
           {importFinished(item.status) && <ImportRows id={id} />}
         </>
@@ -72,32 +109,32 @@ function ImportRows({ id }) {
         ))}
       </p>
       <QueryState query={rows} isEmpty={items.length === 0} empty={`No ${outcome} rows.`}>
-        <table>
-          <thead>
-            <tr>
-              <th>Row</th>
-              <th>Reference</th>
-              <th>{outcome === 'created' ? 'Report' : 'Problems'}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((row) => (
-              <tr key={row.rowNumber}>
-                <td>{row.rowNumber}</td>
-                <td>{row.reference ?? '—'}</td>
-                <td>
-                  {row.reportId && <Link to={`/reports/${row.reportId}`}>Open</Link>}
-                  {row.errors?.map((error, index) => (
-                    <div key={index}>
-                      {error.field && <strong>{error.field}: </strong>}
-                      {error.message}
-                    </div>
-                  ))}
-                </td>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Row</th>
+                <th>Reference</th>
+                <th>{outcome === 'created' ? 'Report' : 'Problems'}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {items.map((row) => (
+                <tr key={row.rowNumber}>
+                  <td>{row.rowNumber}</td>
+                  <td>{row.reference ?? '—'}</td>
+                  <td title={problemText(row)}>
+                    {row.reportId ? (
+                      <Link to={`/reports/${row.reportId}`}>Open</Link>
+                    ) : (
+                      problemText(row)
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <LoadMoreButton query={rows} />
       </QueryState>
     </section>

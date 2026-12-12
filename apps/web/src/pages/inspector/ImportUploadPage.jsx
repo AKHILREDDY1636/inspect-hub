@@ -4,6 +4,7 @@ import { ErrorMessage } from '../../components/state/ErrorMessage.jsx';
 import { QueryState } from '../../components/state/QueryState.jsx';
 import { useUpload } from '../../hooks/useImports.js';
 import { useTemplates } from '../../hooks/useTemplates.js';
+import { PageHeader } from '../../components/layout/PageHeader.jsx';
 
 // What's wrong with a refused file, from the error's details (docs/RULES.md §7).
 function fileProblems(error) {
@@ -33,6 +34,7 @@ export function ImportUploadPage() {
       {
         onSuccess: (result) =>
           navigate(`/imports/${result.importId}`, {
+            replace: true,
             state: { existingImport: Boolean(result.existingImport) },
           }),
       },
@@ -41,11 +43,16 @@ export function ImportUploadPage() {
 
   return (
     <>
-      <h1>Upload CSV</h1>
-      <p className="muted">
-        One row per report, with a header row of field keys and a <code>reference</code> column. At
-        most 10,000 rows and 20 MiB. Each valid row is created and submitted.
-      </p>
+      <PageHeader
+        back="/imports"
+        title="Upload CSV"
+        description={
+          <>
+            One row per report, with a header row of field keys and a <code>reference</code> column.
+            At most 10,000 rows and 20 MiB. Each valid row is created and submitted.
+          </>
+        }
+      />
       <QueryState query={templates} isEmpty={items.length === 0} empty="There are no templates.">
         <form onSubmit={submit}>
           <label>

@@ -10,7 +10,7 @@ import { ErrorMessage } from './ErrorMessage.jsx';
  * @param empty what an empty list says
  */
 export function QueryState({ query, isEmpty = false, empty, children }) {
-  if (query.isPending) return <p>Loading…</p>;
+  if (query.isPending) return <p className="loading">Loading…</p>;
   if (query.isError && query.data === undefined) {
     return <ErrorMessage error={query.error} onRetry={() => query.refetch()} />;
   }

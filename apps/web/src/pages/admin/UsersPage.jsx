@@ -1,11 +1,12 @@
 import { LIMITS, ROLES, planRemoval, planRoleChange, validateNewUser } from '@inspecthub/domain';
 import { useState } from 'react';
-import { formatTime } from '../../components/common/format.js';
 import { ErrorMessage } from '../../components/state/ErrorMessage.jsx';
 import { QueryState } from '../../components/state/QueryState.jsx';
 import { StaleIndicator } from '../../components/state/StaleIndicator.jsx';
 import { useMe } from '../../hooks/useAuth.js';
 import { useAddUser, useChangeRole, useRemoveUser, useUsers } from '../../hooks/useUsers.js';
+import { PageHeader } from '../../components/layout/PageHeader.jsx';
+import { Time } from '../../components/common/Time.jsx';
 
 // Whether a domain rule allows this, without the error: own account and removed users can't change.
 const allowed = (plan) => {
@@ -34,67 +35,73 @@ export function UsersPage() {
 
   return (
     <>
-      <h1>
-        Users <StaleIndicator query={users} />
-      </h1>
+      <PageHeader
+        title="Users"
+        status={<StaleIndicator query={users} />}
+        description="Add people, change their role, or remove their access."
+      />
       <AddUserForm />
       <h2>Everyone in {me.data.tenant.name}</h2>
       <ErrorMessage error={changeRole.error ?? remove.error} />
       <QueryState query={users} isEmpty={items.length === 0} empty="No users.">
-        <table>
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Email</th>
-              <th>Role</th>
-              <th>Status</th>
-              <th>Added</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((user) => {
-              const editable = allowed(() => planRemoval(actor, user));
-              const busy =
-                (changeRole.isPending && changeRole.variables.id === user.id) ||
-                (remove.isPending && remove.variables === user.id);
-              return (
-                <tr key={user.id}>
-                  <td>{user.displayName}</td>
-                  <td>{user.email}</td>
-                  <td>
-                    <select
-                      aria-label={`Role of ${user.displayName}`}
-                      value={user.role}
-                      disabled={busy || !allowed(() => planRoleChange(actor, user, user.role))}
-                      onChange={(e) => changeRole.mutate({ id: user.id, role: e.target.value })}
-                    >
-                      {ROLES.map((role) => (
-                        <option key={role} value={role}>
-                          {role}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>{user.active ? 'active' : 'removed'}</td>
-                  <td>{formatTime(user.createdAt)}</td>
-                  <td>
-                    {editable && (
-                      <button
-                        type="button"
-                        className="danger"
-                        disabled={busy}
-                        onClick={() => confirmRemove(user)}
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Added</th>
+                <th className="actions-col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((user) => {
+                const editable = allowed(() => planRemoval(actor, user));
+                const busy =
+                  (changeRole.isPending && changeRole.variables.id === user.id) ||
+                  (remove.isPending && remove.variables === user.id);
+                return (
+                  <tr key={user.id}>
+                    <td title={user.displayName}>{user.displayName}</td>
+                    <td title={user.email}>{user.email}</td>
+                    <td>
+                      <select
+                        aria-label={`Role of ${user.displayName}`}
+                        value={user.role}
+                        disabled={busy || !allowed(() => planRoleChange(actor, user, user.role))}
+                        onChange={(e) => changeRole.mutate({ id: user.id, role: e.target.value })}
                       >
-                        Remove
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                        {ROLES.map((role) => (
+                          <option key={role} value={role}>
+                            {role}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>{user.active ? 'active' : 'removed'}</td>
+                    <td className="num">
+                      <Time value={user.createdAt} />
+                    </td>
+                    <td className="actions-col">
+                      {editable && (
+                        <button
+                          type="button"
+                          className="danger"
+                          disabled={busy}
+                          onClick={() => confirmRemove(user)}
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </QueryState>
     </>
   );
@@ -162,9 +169,11 @@ function AddUserForm() {
         />
         {problem('temporaryPassword')}
       </label>
-      <button type="submit" className="primary" disabled={add.isPending}>
-        {add.isPending ? 'Adding…' : 'Add user'}
-      </button>
+      <div className="filter-actions">
+        <button type="submit" className="primary" disabled={add.isPending}>
+          {add.isPending ? 'Adding…' : 'Add user'}
+        </button>
+      </div>
       {add.error?.code !== 'VALIDATION_FAILED' && <ErrorMessage error={add.error} />}
     </form>
   );

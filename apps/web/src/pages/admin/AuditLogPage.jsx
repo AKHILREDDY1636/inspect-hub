@@ -3,12 +3,14 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { allItems } from '../../api/cursorPages.js';
 import { LoadMoreButton } from '../../components/common/LoadMoreButton.jsx';
-import { formatChanges, formatTime } from '../../components/common/format.js';
+import { formatChanges } from '../../components/common/format.js';
 import { QueryState } from '../../components/state/QueryState.jsx';
 import { StaleIndicator } from '../../components/state/StaleIndicator.jsx';
 import { useAuditLog } from '../../hooks/useAuditLog.js';
 import { filterErrors, useUrlFilters } from '../../hooks/useUrlFilters.js';
 import { useDirectory } from '../../hooks/useUsers.js';
+import { PageHeader } from '../../components/layout/PageHeader.jsx';
+import { Time } from '../../components/common/Time.jsx';
 
 const EMPTY = { from: '', to: '', entityType: '', entityId: '', action: '', actorId: '' };
 
@@ -25,9 +27,11 @@ export function AuditLogPage() {
   const items = allItems(log);
   return (
     <>
-      <h1>
-        Audit log <StaleIndicator query={log} />
-      </h1>
+      <PageHeader
+        title="Audit log"
+        status={<StaleIndicator query={log} />}
+        description="Every change in your organisation: who, when, what changed and why."
+      />
       <AuditFilters
         key={JSON.stringify(applied)}
         filters={filters}
@@ -35,46 +39,51 @@ export function AuditLogPage() {
         onApply={apply}
       />
       <QueryState query={log} isEmpty={items.length === 0} empty="No entries match.">
-        <table>
-          <thead>
-            <tr>
-              <th>When</th>
-              <th>Who</th>
-              <th>Action</th>
-              <th>On</th>
-              <th>Changes</th>
-              <th>Reason</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((entry) => (
-              <tr key={entry.id}>
-                <td>{formatTime(entry.createdAt)}</td>
-                <td>{entry.actor?.displayName ?? 'the system'}</td>
-                <td>{entry.action}</td>
-                <td>
-                  {entry.entityType}{' '}
-                  {ENTITY_PAGES[entry.entityType] ? (
-                    <Link to={`${ENTITY_PAGES[entry.entityType]}/${entry.entityId}`}>open</Link>
-                  ) : (
-                    <small>{entry.entityId}</small>
-                  )}
-                  {entry.importId && (
-                    <div>
-                      <Link to={`/imports/${entry.importId}`}>from an import</Link>
-                    </div>
-                  )}
-                </td>
-                <td>
-                  {formatChanges(entry.changes).map((line) => (
-                    <div key={line}>{line}</div>
-                  ))}
-                </td>
-                <td>{entry.reason ?? ''}</td>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>When</th>
+                <th>Who</th>
+                <th>Action</th>
+                <th>On</th>
+                <th>Changes</th>
+                <th>Reason</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {items.map((entry) => (
+                <tr key={entry.id}>
+                  <td className="num">
+                    <Time value={entry.createdAt} />
+                  </td>
+                  <td title={entry.actor?.displayName}>
+                    {entry.actor?.displayName ?? 'the system'}
+                  </td>
+                  <td>{entry.action}</td>
+                  <td title={entry.entityId}>
+                    {entry.entityType}{' '}
+                    {ENTITY_PAGES[entry.entityType] ? (
+                      <Link to={`${ENTITY_PAGES[entry.entityType]}/${entry.entityId}`}>open</Link>
+                    ) : (
+                      <small>{entry.entityId.slice(0, 8)}</small>
+                    )}
+                    {entry.importId && (
+                      <>
+                        {' · '}
+                        <Link to={`/imports/${entry.importId}`}>import</Link>
+                      </>
+                    )}
+                  </td>
+                  <td title={formatChanges(entry.changes).join('\n')}>
+                    {formatChanges(entry.changes).join('; ') || '—'}
+                  </td>
+                  <td title={entry.reason ?? undefined}>{entry.reason ?? '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <LoadMoreButton query={log} />
       </QueryState>
     </>
@@ -139,18 +148,21 @@ function AuditFilters({ filters, errors, onApply }) {
           ))}
         </select>
       </label>
-      <button type="submit" className="primary">
-        Apply
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          setDraft(EMPTY);
-          onApply(EMPTY);
-        }}
-      >
-        Clear
-      </button>
+      <div className="filter-actions">
+        <button type="submit" className="primary">
+          Apply
+        </button>
+        <button
+          type="button"
+          className="ghost"
+          onClick={() => {
+            setDraft(EMPTY);
+            onApply(EMPTY);
+          }}
+        >
+          Clear
+        </button>
+      </div>
       <small>
         Without dates: the last {AUDIT_WINDOW.DEFAULT_DAYS} days. At most {AUDIT_WINDOW.MAX_DAYS}{' '}
         days at a time.

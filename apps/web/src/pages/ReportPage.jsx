@@ -4,7 +4,9 @@ import { useParams } from 'react-router';
 import { HistoryList } from '../components/common/HistoryList.jsx';
 import { ReportActions } from '../components/common/ReportActions.jsx';
 import { StatusBadge } from '../components/common/StatusBadge.jsx';
-import { formatTime, reportName } from '../components/common/format.js';
+import { Time } from '../components/common/Time.jsx';
+import { reportName } from '../components/common/format.js';
+import { PageHeader } from '../components/layout/PageHeader.jsx';
 import { ConflictDialog } from '../components/dialogs/ConflictDialog.jsx';
 import { ReasonDialog } from '../components/dialogs/ReasonDialog.jsx';
 import { TemplateForm } from '../components/form/TemplateForm.jsx';
@@ -50,21 +52,34 @@ function ReportView({ report, query }) {
   const version = useTemplateVersion(report.template.id, report.templateVersion);
   return (
     <>
-      <h1>
-        {report.template.name} · {reportName(report)}
-        <StaleIndicator query={query} />
-      </h1>
-      <p>
-        <StatusBadge status={report.status} /> · version {report.version} · template version{' '}
-        {report.templateVersion} · inspector {report.inspector.displayName}
-        {report.assignee && ` · assigned to ${report.assignee.displayName}`}
-        <br />
-        <small>
-          Created {formatTime(report.createdAt)} · submitted {formatTime(report.submittedAt)} ·
-          decided {formatTime(report.decidedAt)}
-        </small>
-      </p>
-      <ReportActions report={report} />
+      <PageHeader
+        back="/"
+        title={`${report.template.name} · ${reportName(report)}`}
+        status={<StaleIndicator query={query} />}
+        meta={
+          <>
+            <StatusBadge status={report.status} />
+            <span>Version {report.version}</span>
+            <span>Template v{report.templateVersion}</span>
+            <span>Inspector {report.inspector.displayName}</span>
+            {report.assignee && <span>Assigned to {report.assignee.displayName}</span>}
+            <span>
+              Created <Time value={report.createdAt} />
+            </span>
+            {report.submittedAt && (
+              <span>
+                Submitted <Time value={report.submittedAt} />
+              </span>
+            )}
+            {report.decidedAt && (
+              <span>
+                Decided <Time value={report.decidedAt} />
+              </span>
+            )}
+          </>
+        }
+        actions={<ReportActions report={report} />}
+      />
       <QueryState query={version}>
         {version.data && (
           <ReportEditor

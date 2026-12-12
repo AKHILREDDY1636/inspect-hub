@@ -18,7 +18,13 @@ export function LoginPage() {
 
   return (
     <main className="login">
-      <h1>InspectHub</h1>
+      <div className="login-brand">
+        <span className="brand-mark" aria-hidden="true">
+          IH
+        </span>
+        <h1>InspectHub</h1>
+        <p className="muted">Inspection reports, reviewed and audited.</p>
+      </div>
       {params.get('expired') && (
         <p className="banner">Your session has ended. Please sign in again.</p>
       )}

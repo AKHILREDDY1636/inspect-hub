@@ -6,7 +6,15 @@ import { useEffect, useRef, useState } from 'react';
  * doesn't count, as on the server (EC-REP-3, EC-REV-7). Render it only while it's wanted: it
  * opens when it mounts, with an empty reason.
  */
-export function ReasonDialog({ title, required, busy, error, onConfirm, onCancel }) {
+export function ReasonDialog({
+  title,
+  required,
+  busy,
+  error,
+  onConfirm,
+  onCancel,
+  confirmClassName = 'primary',
+}) {
   const ref = useRef(null);
   const [reason, setReason] = useState('');
 
@@ -35,12 +43,14 @@ export function ReasonDialog({ title, required, busy, error, onConfirm, onCancel
           />
         </label>
         {error && <p className="error">{error.message}</p>}
-        <button type="submit" className="primary" disabled={missing || busy}>
-          {busy ? 'Saving…' : 'Confirm'}
-        </button>{' '}
-        <button type="button" onClick={onCancel} disabled={busy}>
-          Cancel
-        </button>
+        <div className="dialog-actions">
+          <button type="button" onClick={onCancel} disabled={busy}>
+            Cancel
+          </button>
+          <button type="submit" className={confirmClassName} disabled={missing || busy}>
+            {busy ? 'Saving…' : 'Confirm'}
+          </button>
+        </div>
       </form>
     </dialog>
   );

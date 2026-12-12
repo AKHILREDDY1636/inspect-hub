@@ -52,6 +52,7 @@ export function ReportActions({ report }) {
         <ReasonDialog
           title={DIALOGS[asking].title}
           required={DIALOGS[asking].required}
+          confirmClassName={asking === 'reject' ? 'danger-solid' : 'primary'}
           busy={mutation.isPending}
           error={mutation.error}
           onConfirm={confirm}

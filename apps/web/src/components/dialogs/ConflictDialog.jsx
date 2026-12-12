@@ -19,12 +19,14 @@ export function ConflictDialog({ error, reloading, onReload, onClose }) {
         Reload shows the latest version and discards your unsaved changes. Close keeps them on
         screen, so you can copy them first.
       </p>
-      <button type="button" className="primary" onClick={onReload} disabled={reloading}>
-        {reloading ? 'Reloading…' : 'Reload'}
-      </button>{' '}
-      <button type="button" onClick={onClose} disabled={reloading}>
-        Close
-      </button>
+      <div className="dialog-actions">
+        <button type="button" onClick={onClose} disabled={reloading}>
+          Close
+        </button>
+        <button type="button" className="primary" onClick={onReload} disabled={reloading}>
+          {reloading ? 'Reloading…' : 'Reload'}
+        </button>
+      </div>
       {error.requestId && <small> Request ID: {error.requestId}</small>}
     </dialog>
   );

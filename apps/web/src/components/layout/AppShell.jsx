@@ -27,7 +27,7 @@ export function AppShell() {
   const logout = useLogout();
   const navigate = useNavigate();
 
-  if (me.isPending) return <p>Loading…</p>;
+  if (me.isPending) return <p className="loading">Loading…</p>;
   if (me.isError) {
     if (me.error.status === 401) return <Navigate to="/login" replace />;
     return <ErrorMessage error={me.error} onRetry={() => me.refetch()} />;
@@ -35,18 +35,26 @@ export function AppShell() {
 
   const { user, tenant } = me.data;
   return (
-    <>
-      <header>
-        <strong className="brand">InspectHub</strong>
-        <nav>
+    <div className="shell">
+      <header className="sidebar">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">
+            IH
+          </span>
+          InspectHub
+        </div>
+        <nav aria-label="Main">
           {NAVIGATION[user.role].map(([to, label]) => (
             <NavLink key={to} to={to} end>
               {label}
             </NavLink>
           ))}
         </nav>
-        <p>
-          {user.displayName} ({user.role}), {tenant.name}{' '}
+        <div className="account">
+          <div className="account-name">{user.displayName}</div>
+          <div className="account-meta">
+            {user.role} · {tenant.name}
+          </div>
           <button
             type="button"
             disabled={logout.isPending}
@@ -54,11 +62,11 @@ export function AppShell() {
           >
             Sign out
           </button>
-        </p>
+        </div>
       </header>
-      <main>
+      <main className="content">
         <Outlet />
       </main>
-    </>
+    </div>
   );
 }
