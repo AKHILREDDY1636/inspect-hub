@@ -29,7 +29,7 @@ Everything above the **Assumptions** section comes from the brief. The Assumptio
 
 - **A-13 / FR-REV-2:** the list has one fixed sort, newest submitted first, with the ID as a tie-breaker. All the filters are kept.
 - **A-11:** the field-value filter is equality only, on one field of one chosen template.
-- **A-17 / EC-BLK-9:** there's no shortcut for a whole file seen before. A second upload of the same file runs as a normal import, creates nothing, and reports every row as "already imported". The unique `reference` per tenant and template is still what guarantees no duplicates.
+- **A-17 / EC-BLK-9:** built as A-17 says, with one addition. An identical file (same SHA-256) for the same template returns the earlier import: no new job, reports or audit entries, also when two uploads arrive at once. An earlier import that *failed* doesn't count, so its file can be uploaded again (EC-BLK-13). A file with different bytes is a new import, whose already-imported references are skipped. The unique `reference` per tenant and template is still what guarantees no duplicates (DATA_MODEL.md §5.4).
 - **NFR-SEC-2 / EC-TEN-4:** tenant isolation is enforced in the database by Postgres **row-level security (RLS)**, forced on every table holding tenant data, so a query that forgets its tenant condition still sees only the current tenant. Missing tenant context fails closed: no rows. Data-access functions also require a tenant ID, and composite foreign keys block cross-tenant references (DATA_MODEL.md §3).
 - **A-27 / NFR-PERF-11:** the audit log is one plain table with two indexes, not partitioned by month (see Out). It keeps the same append-only protections.
 - **EC-BLK-6:** malformed rows are handled the way the CSV library reports them: a row-level error where the library recovers, otherwise the file is rejected with the line number.
@@ -41,7 +41,6 @@ Everything above the **Assumptions** section comes from the brief. The Assumptio
 | Choosing the sort order of the review list | Each sort key needs its own keyset cursor and index; one fixed order meets the minimum. |
 | Range filters on number and date fields (part of A-11) | The minimum asks for one field-value filter; equality covers it. |
 | Full-text search (A-12) | Not in the minimum; the filters cover "search". |
-| Skipping a whole file seen before (part of A-17) | Unique row references already prevent duplicates; this would only be a speed-up. |
 | Partitioning the audit table by month (A-27) | Time. The two audit indexes keep queries fast at the target size; partitioning mainly makes retention cheap, and nothing reaches 3 years in an assessment. Designed in DATA_MODEL.md §5.7 as the next step, and described in DESIGN.md. |
 | An API for templates, and a template builder UI | The brief allows a script, and the seed script exercises the same validation and versioning code. |
 | OPT-2: live updates and notifications | Refetching on window focus and polling the queue are enough to reflect other users' changes. |
@@ -67,78 +66,78 @@ Everything above the **Assumptions** section comes from the brief. The Assumptio
 
 ### Users and tenants (FR-USR)
 
-- [ ] **FR-USR-1** Each user belongs to exactly one tenant.
-- [ ] **FR-USR-2** There are three roles, each scoped to a tenant: Admin, Inspector, Reviewer. **[min]**
-- [ ] **FR-USR-3** Users sign in, and act only within their own tenant and role. **[min]**
-- [ ] **FR-USR-4** Admins can add users to their tenant and give them a role. **[min]**
-- [ ] **FR-USR-5** Admins can change a user's role later.
-- [ ] **FR-USR-6** Admins can remove a user's role, or remove the user, later.
-- [ ] **FR-USR-7** Admins can see everything in their tenant, including the audit log.
-- [ ] **FR-USR-8** Inspectors can see only their own reports.
-- [ ] **FR-USR-9** Reviewers can see submitted reports.
+- [x] **FR-USR-1** Each user belongs to exactly one tenant.
+- [x] **FR-USR-2** There are three roles, each scoped to a tenant: Admin, Inspector, Reviewer. **[min]**
+- [x] **FR-USR-3** Users sign in, and act only within their own tenant and role. **[min]**
+- [x] **FR-USR-4** Admins can add users to their tenant and give them a role. **[min]**
+- [x] **FR-USR-5** Admins can change a user's role later.
+- [x] **FR-USR-6** Admins can remove a user's role, or remove the user, later.
+- [x] **FR-USR-7** Admins can see everything in their tenant, including the audit log.
+- [x] **FR-USR-8** Inspectors can see only their own reports.
+- [x] **FR-USR-9** Reviewers can see submitted reports.
 
 ### Templates (FR-TPL)
 
-- [ ] **FR-TPL-1** Each tenant defines its own inspection templates. Templates differ between tenants, so no fixed set of columns can be hard-coded.
-- [ ] **FR-TPL-2** A template has sections and fields. Each field has a type (text, number, date, select or yes/no), a required flag and simple rules (min/max, allowed values, max length).
-- [ ] **FR-TPL-3** A template has 50–150 fields across a few sections.
-- [ ] **FR-TPL-4** Admins create and update templates. A builder UI isn't needed; a script or API is enough.
-- [ ] **FR-TPL-5** Updating a template creates a new version.
-- [ ] **FR-TPL-6** Existing reports stay tied to the template version they were created with.
-- [ ] **FR-TPL-7** At least one template with 50+ fields, created by a script or API. **[min]**
-- [ ] **FR-TPL-8** At least one template update that creates a new version. **[min]**
+- [x] **FR-TPL-1** Each tenant defines its own inspection templates. Templates differ between tenants, so no fixed set of columns can be hard-coded.
+- [x] **FR-TPL-2** A template has sections and fields. Each field has a type (text, number, date, select or yes/no), a required flag and simple rules (min/max, allowed values, max length).
+- [x] **FR-TPL-3** A template has 50–150 fields across a few sections.
+- [x] **FR-TPL-4** Admins create and update templates. A builder UI isn't needed; a script or API is enough.
+- [x] **FR-TPL-5** Updating a template creates a new version.
+- [x] **FR-TPL-6** Existing reports stay tied to the template version they were created with.
+- [x] **FR-TPL-7** At least one template with 50+ fields, created by a script or API. **[min]**
+- [x] **FR-TPL-8** At least one template update that creates a new version. **[min]**
 
 ### Reports (FR-REP)
 
-- [ ] **FR-REP-1** Inspectors create a draft report from the latest template version. **[min]**
-- [ ] **FR-REP-2** Inspectors can save partial progress on a draft. **[min]**
-- [ ] **FR-REP-3** Drafts can be edited freely, with no reason needed.
-- [ ] **FR-REP-4** Inspectors submit a report when it is complete. Submission validates the whole report. **[min]**
-- [ ] **FR-REP-5** Once a report is submitted, every edit must include a reason, which is recorded in the audit log. **[min]**
-- [ ] **FR-REP-6** Report statuses and transitions: `draft → submitted → in_review → approved | rejected`, and `rejected → draft` when sent back.
-- [ ] **FR-REP-7** Inspectors create, edit and submit only their own reports.
+- [x] **FR-REP-1** Inspectors create a draft report from the latest template version. **[min]**
+- [x] **FR-REP-2** Inspectors can save partial progress on a draft. **[min]**
+- [x] **FR-REP-3** Drafts can be edited freely, with no reason needed.
+- [x] **FR-REP-4** Inspectors submit a report when it is complete. Submission validates the whole report. **[min]**
+- [x] **FR-REP-5** Once a report is submitted, every edit must include a reason, which is recorded in the audit log. **[min]**
+- [x] **FR-REP-6** Report statuses and transitions: `draft → submitted → in_review → approved | rejected`, and `rejected → draft` when sent back.
+- [x] **FR-REP-7** Inspectors create, edit and submit only their own reports.
 
 ### Bulk import (FR-BLK)
 
-- [ ] **FR-BLK-1** An inspector uploads a CSV file in which each row is a report for one template.
-- [ ] **FR-BLK-2** A file can contain up to 10,000 rows.
-- [ ] **FR-BLK-3** The file is processed in the background, without blocking a web request. **[min]**
-- [ ] **FR-BLK-4** The user sees the import's progress. **[min]**
-- [ ] **FR-BLK-5** When the import finishes, the user sees a summary: rows created, rows failed, and the error for each failed row. **[min]**
-- [ ] **FR-BLK-6** Uploading the same file twice must not create duplicate reports.
+- [x] **FR-BLK-1** An inspector uploads a CSV file in which each row is a report for one template.
+- [x] **FR-BLK-2** A file can contain up to 10,000 rows.
+- [x] **FR-BLK-3** The file is processed in the background, without blocking a web request. **[min]**
+- [x] **FR-BLK-4** The user sees the import's progress. **[min]**
+- [x] **FR-BLK-5** When the import finishes, the user sees a summary: rows created, rows failed, and the error for each failed row. **[min]**
+- [x] **FR-BLK-6** Uploading the same file twice must not create duplicate reports.
 
 ### Review queue, assignment and decisions (FR-REV)
 
-- [ ] **FR-REV-1** Reviewers see a paginated list of reports. **[min]**
+- [x] **FR-REV-1** Reviewers see a paginated list of reports. **[min]**
 - [ ] **FR-REV-2** The list can be filtered and sorted by status, template, date range, inspector and assignee. **[min]**
-- [ ] **FR-REV-3** The list can be filtered by the value of at least one field inside the report, e.g. `roof_condition = poor`. **[min]**
+- [x] **FR-REV-3** The list can be filtered by the value of at least one field inside the report, e.g. `roof_condition = poor`. **[min]**
 - [ ] **FR-REV-4** Reviewers can search across all submitted reports.
-- [ ] **FR-REV-5** A reviewer can assign a submitted report to themselves. **[min]** (the minimum needs this or FR-REV-6)
-- [ ] **FR-REV-6** An admin can assign a report to a reviewer. **[min]** (the minimum needs this or FR-REV-5)
-- [ ] **FR-REV-7** When a report is assigned, its status moves to `in_review`.
-- [ ] **FR-REV-8** The assigned reviewer approves or rejects the report. **[min]**
-- [ ] **FR-REV-9** A reason is required for both approval and rejection. **[min]**
-- [ ] **FR-REV-10** An assigned report can be reassigned. The brief implies this through the "assigned or reassigned" audit event, but doesn't say who can reassign it or when.
+- [x] **FR-REV-5** A reviewer can assign a submitted report to themselves. **[min]** (the minimum needs this or FR-REV-6)
+- [x] **FR-REV-6** An admin can assign a report to a reviewer. **[min]** (the minimum needs this or FR-REV-5)
+- [x] **FR-REV-7** When a report is assigned, its status moves to `in_review`.
+- [x] **FR-REV-8** The assigned reviewer approves or rejects the report. **[min]**
+- [x] **FR-REV-9** A reason is required for both approval and rejection. **[min]**
+- [x] **FR-REV-10** An assigned report can be reassigned. The brief implies this through the "assigned or reassigned" audit event, but doesn't say who can reassign it or when.
 
 ### Audit log (FR-AUD)
 
-- [ ] **FR-AUD-1** Every significant action records who did it, when, what changed (old and new values) and the reason, where one is required.
-- [ ] **FR-AUD-2** User events: user added, role changed, user removed. **[min]**
-- [ ] **FR-AUD-3** Template events: template created, new version created. **[min]**
-- [ ] **FR-AUD-4** Report events: created; edited (with the changed fields, and the reason after submission); submitted; assigned or reassigned; approved or rejected (with the reason); sent back to draft. **[min]**
-- [ ] **FR-AUD-5** Reports created by bulk import produce audit entries too.
-- [ ] **FR-AUD-6** A report's page shows its full history. **[min]**
-- [ ] **FR-AUD-7** Admins can view and filter the audit log for their whole tenant. **[min]**
-- [ ] **FR-AUD-8** Audit entries can't be edited or deleted through the app.
+- [x] **FR-AUD-1** Every significant action records who did it, when, what changed (old and new values) and the reason, where one is required.
+- [x] **FR-AUD-2** User events: user added, role changed, user removed. **[min]**
+- [x] **FR-AUD-3** Template events: template created, new version created. **[min]**
+- [x] **FR-AUD-4** Report events: created; edited (with the changed fields, and the reason after submission); submitted; assigned or reassigned; approved or rejected (with the reason); sent back to draft. **[min]**
+- [x] **FR-AUD-5** Reports created by bulk import produce audit entries too.
+- [x] **FR-AUD-6** A report's page shows its full history. **[min]**
+- [x] **FR-AUD-7** Admins can view and filter the audit log for their whole tenant. **[min]**
+- [x] **FR-AUD-8** Audit entries can't be edited or deleted through the app.
 
 ### UI (FR-UI)
 
-- [ ] **FR-UI-1** The UI shows loading states.
-- [ ] **FR-UI-2** The UI shows error states.
-- [ ] **FR-UI-3** The UI shows when data is refreshing, and when it is stale.
-- [ ] **FR-UI-4** The UI reflects changes that other users make to the same reports.
-- [ ] **FR-UI-5** The UI shows bulk import progress and the import summary (see FR-BLK-4 and FR-BLK-5).
-- [ ] **FR-UI-6** The UI makes sensible choices about refreshing, caching and live updates of data from the backend.
+- [x] **FR-UI-1** The UI shows loading states.
+- [x] **FR-UI-2** The UI shows error states.
+- [x] **FR-UI-3** The UI shows when data is refreshing, and when it is stale.
+- [x] **FR-UI-4** The UI reflects changes that other users make to the same reports.
+- [x] **FR-UI-5** The UI shows bulk import progress and the import summary (see FR-BLK-4 and FR-BLK-5).
+- [x] **FR-UI-6** The UI makes sensible choices about refreshing, caching and live updates of data from the backend.
 
 ---
 
@@ -146,10 +145,10 @@ Everything above the **Assumptions** section comes from the brief. The Assumptio
 
 ### Security (NFR-SEC)
 
-- [ ] **NFR-SEC-1** Data never leaks across tenants. Two demo tenants show that their data stays separate. **[min]**
-- [ ] **NFR-SEC-2** Tenant isolation is guaranteed at the data layer, not only in the UI. **[your call]**
-- [ ] **NFR-SEC-3** Role checks are enforced on the server.
-- [ ] **NFR-SEC-4** Authentication works (basic login).
+- [x] **NFR-SEC-1** Data never leaks across tenants. Two demo tenants show that their data stays separate. **[min]**
+- [x] **NFR-SEC-2** Tenant isolation is guaranteed at the data layer, not only in the UI. **[your call]**
+- [x] **NFR-SEC-3** Role checks are enforced on the server.
+- [x] **NFR-SEC-4** Authentication works (basic login).
 - [ ] **NFR-SEC-5** No secrets, API keys or personal data in the repository or in the `ai/` exports.
 
 ### Performance and scale (NFR-PERF)
@@ -158,49 +157,49 @@ The system should be designed for the numbers below, but doesn't need to be run 
 
 - [ ] **NFR-PERF-1** 50 tenants.
 - [ ] **NFR-PERF-2** 1,000 users in total, with up to 100 active at the same time.
-- [ ] **NFR-PERF-3** 50–150 fields per template (80 on average).
+- [x] **NFR-PERF-3** 50–150 fields per template (80 on average).
 - [ ] **NFR-PERF-4** 1 million stored reports, about 80 million field values.
 - [ ] **NFR-PERF-5** About 10,000 new reports per day, half of them from bulk uploads.
-- [ ] **NFR-PERF-6** Bulk uploads of up to 10,000 rows per file.
+- [x] **NFR-PERF-6** Bulk uploads of up to 10,000 rows per file.
 - [ ] **NFR-PERF-7** About 50,000 audit events per day, kept for at least 3 years.
-- [ ] **NFR-PERF-8** The review list responds in under 500 ms for the largest tenant.
-- [ ] **NFR-PERF-9** Indexes match the main query patterns; pagination and filtering are efficient.
+- [x] **NFR-PERF-8** The review list responds in under 500 ms for the largest tenant.
+- [x] **NFR-PERF-9** Indexes match the main query patterns; pagination and filtering are efficient.
 - [ ] **NFR-PERF-10** Capturing audit events doesn't slow down normal saves. **[your call]**
 - [ ] **NFR-PERF-11** The audit log stays fast to query as it grows. **[your call]**
 
 ### Reliability (NFR-REL)
 
-- [ ] **NFR-REL-1** Bulk uploads never block a web request.
-- [ ] **NFR-REL-2** Background jobs are idempotent: a job that runs twice causes no harm.
-- [ ] **NFR-REL-3** Background jobs recover from failing partway through.
-- [ ] **NFR-REL-4** No silent failures.
-- [ ] **NFR-REL-5** Transaction boundaries are correct.
+- [x] **NFR-REL-1** Bulk uploads never block a web request.
+- [x] **NFR-REL-2** Background jobs are idempotent: a job that runs twice causes no harm.
+- [x] **NFR-REL-3** Background jobs recover from failing partway through.
+- [x] **NFR-REL-4** No silent failures.
+- [x] **NFR-REL-5** Transaction boundaries are correct.
 
 ### Data integrity (NFR-INT)
 
-- [ ] **NFR-INT-1** Concurrent edits are handled: two people saving the same report at once, or a reviewer acting while the inspector is editing.
-- [ ] **NFR-INT-2** Two reviewers can't take the same report. **[your call]**
-- [ ] **NFR-INT-3** Every change produces an audit entry, and none are missed. **[your call]**
-- [ ] **NFR-INT-4** Audit history can't be quietly changed later.
-- [ ] **NFR-INT-5** The status rules and the edit-with-reason rule are enforced, not just suggested by the UI.
-- [ ] **NFR-INT-6** Validation rules have one source of truth, shared by the UI form, the API and bulk import.
-- [ ] **NFR-INT-7** Input is validated, and errors are handled, in the UI, the API and the database.
+- [x] **NFR-INT-1** Concurrent edits are handled: two people saving the same report at once, or a reviewer acting while the inspector is editing.
+- [x] **NFR-INT-2** Two reviewers can't take the same report. **[your call]**
+- [x] **NFR-INT-3** Every change produces an audit entry, and none are missed. **[your call]**
+- [x] **NFR-INT-4** Audit history can't be quietly changed later.
+- [x] **NFR-INT-5** The status rules and the edit-with-reason rule are enforced, not just suggested by the UI.
+- [x] **NFR-INT-6** Validation rules have one source of truth, shared by the UI form, the API and bulk import.
+- [x] **NFR-INT-7** Input is validated, and errors are handled, in the UI, the API and the database.
 
 ### Maintainability (NFR-MNT)
 
-- [ ] **NFR-MNT-1** Each part of the project is focused on one job, with a clear separation of concerns.
-- [ ] **NFR-MNT-2** Business rules are independent of frameworks.
-- [ ] **NFR-MNT-3** The layout is one a new engineer can find their way around.
-- [ ] **NFR-MNT-4** Code is clean, readable and consistent, with no dead or copy-pasted code.
-- [ ] **NFR-MNT-5** Well-established libraries are used for solved problems (auth, validation, CSV parsing, job queues, migrations) rather than writing our own.
-- [ ] **NFR-MNT-6** There are tests for the core rules: validation, status changes, edit-with-reason, audit entries and tenant isolation. **[min]**
+- [x] **NFR-MNT-1** Each part of the project is focused on one job, with a clear separation of concerns.
+- [x] **NFR-MNT-2** Business rules are independent of frameworks.
+- [x] **NFR-MNT-3** The layout is one a new engineer can find their way around.
+- [x] **NFR-MNT-4** Code is clean, readable and consistent, with no dead or copy-pasted code.
+- [x] **NFR-MNT-5** Well-established libraries are used for solved problems (auth, validation, CSV parsing, job queues, migrations) rather than writing our own.
+- [x] **NFR-MNT-6** There are tests for the core rules: validation, status changes, edit-with-reason, audit entries and tenant isolation. **[min]**
 - [ ] **NFR-MNT-7** Local setup takes one command, e.g. Docker Compose. **[min]**
 
 ### Usability (NFR-USE)
 
-- [ ] **NFR-USE-1** Single edits in the app get fast feedback.
-- [ ] **NFR-USE-2** The UI is plain and usable.
-- [ ] **NFR-USE-3** Errors are shown clearly to the user.
+- [x] **NFR-USE-1** Single edits in the app get fast feedback.
+- [x] **NFR-USE-2** The UI is plain and usable.
+- [x] **NFR-USE-3** Errors are shown clearly to the user.
 
 ### Out of scope (stated by the brief)
 
@@ -208,7 +207,7 @@ Visual polish, mobile layouts, real email or SMS, cloud deployment, SSO, a templ
 
 ### Optional: "Going further" (none required)
 
-- [ ] **OPT-1** Handling concurrent edits (e.g. optimistic locking), with a clear message in the UI.
+- [x] **OPT-1** Handling concurrent edits (e.g. optimistic locking), with a clear message in the UI.
 - [ ] **OPT-2** Live updates to the review queue, or in-app notifications for assignments and decisions.
 - [ ] **OPT-3** A dashboard with counts, or a background CSV export of the filtered list.
 - [ ] **OPT-4** Comparing two template versions, or migrating a report to a newer version.
@@ -283,97 +282,97 @@ A request that fails never changes data and never writes an audit entry.
 
 ### Users and access (EC-USR)
 
-- [ ] **EC-USR-1** *User removed while signed in.* Their next request gets `401` and their sessions are revoked. The UI returns to the sign-in page with a message. Anything they already saved stays saved. (A-21, A-22)
-- [ ] **EC-USR-2** *Role changed while signed in.* Their next request uses the new role. Actions the new role doesn't allow get `403`. On a `403`, the UI reloads the current user and updates its navigation. (A-22)
-- [ ] **EC-USR-3** *Admin demotes or removes themselves.* Rejected with `409`, with a message that the tenant needs at least one admin. (A-24)
-- [ ] **EC-USR-4** *Admin adds an email that already exists in the same tenant.* Rejected with `409`, including when the existing user has been removed; reactivating a removed user is out of scope. The same email in another tenant is allowed. (A-20)
-- [ ] **EC-USR-5** *Failed sign-in.* A wrong organisation code, an unknown email, a wrong password or a removed user all get the same generic error. The error never reveals which part was wrong, or whether the account exists. (A-20)
-- [ ] **EC-USR-6** *Missing, expired or tampered session.* `401` on every protected endpoint.
-- [ ] **EC-USR-7** *Reviewer removed while holding `in_review` reports.* The reports stay assigned to them and appear for the admin to reassign. (A-8, A-21)
+- [x] **EC-USR-1** *User removed while signed in.* Their next request gets `401` and their sessions are revoked. The UI returns to the sign-in page with a message. Anything they already saved stays saved. (A-21, A-22)
+- [x] **EC-USR-2** *Role changed while signed in.* Their next request uses the new role. Actions the new role doesn't allow get `403`. On a `403`, the UI reloads the current user and updates its navigation. (A-22)
+- [x] **EC-USR-3** *Admin demotes or removes themselves.* Rejected with `409`, with a message that the tenant needs at least one admin. (A-24)
+- [x] **EC-USR-4** *Admin adds an email that already exists in the same tenant.* Rejected with `409`, including when the existing user has been removed; reactivating a removed user is out of scope. The same email in another tenant is allowed. (A-20)
+- [x] **EC-USR-5** *Failed sign-in.* A wrong organisation code, an unknown email, a wrong password or a removed user all get the same generic error. The error never reveals which part was wrong, or whether the account exists. (A-20)
+- [x] **EC-USR-6** *Missing, expired or tampered session.* `401` on every protected endpoint.
+- [x] **EC-USR-7** *Reviewer removed while holding `in_review` reports.* The reports stay assigned to them and appear for the admin to reassign. (A-8, A-21)
 
 ### Tenant isolation and permissions (EC-TEN)
 
-- [ ] **EC-TEN-1** *Another tenant's ID in the URL* (a report, template, user, import or audit entry). `404`, exactly as if the ID didn't exist. No data leaks and nothing reveals that the ID exists.
-- [ ] **EC-TEN-2** *Another tenant's ID in the request body* (an assignee, a template when creating a draft, a user when changing a role). `422`, and nothing is stored. The database also rejects it through composite tenant keys.
-- [ ] **EC-TEN-3** *Another tenant's ID in a list filter* (template, inspector or assignee). Empty results, never the other tenant's rows.
-- [ ] **EC-TEN-4** *Data access without tenant context* (for example, a code path that forgot to set it). The query returns nothing or fails; it never returns rows from all tenants.
-- [ ] **EC-TEN-5** *Background job.* The tenant comes from the job record, never from the file contents. The job reads and writes only that tenant's data.
-- [ ] **EC-TEN-6** *Inspector opens another inspector's report in the same tenant.* `404`. (FR-USR-8)
-- [ ] **EC-TEN-7** *Reviewer opens a draft.* `404`. (A-10)
-- [ ] **EC-TEN-8** *An endpoint is called directly, bypassing the UI, by a role that isn't allowed* (for example, an inspector calling assign or approve). `403`. The UI hiding the button is never the only check. (NFR-SEC-3)
+- [x] **EC-TEN-1** *Another tenant's ID in the URL* (a report, template, user, import or audit entry). `404`, exactly as if the ID didn't exist. No data leaks and nothing reveals that the ID exists.
+- [x] **EC-TEN-2** *Another tenant's ID in the request body* (an assignee, a template when creating a draft, a user when changing a role). `422`, and nothing is stored. The database also rejects it through composite tenant keys.
+- [x] **EC-TEN-3** *Another tenant's ID in a list filter* (template, inspector or assignee). Empty results, never the other tenant's rows.
+- [x] **EC-TEN-4** *Data access without tenant context* (for example, a code path that forgot to set it). The query returns nothing or fails; it never returns rows from all tenants.
+- [x] **EC-TEN-5** *Background job.* The tenant comes from the job record, never from the file contents. The job reads and writes only that tenant's data.
+- [x] **EC-TEN-6** *Inspector opens another inspector's report in the same tenant.* `404`. (FR-USR-8)
+- [x] **EC-TEN-7** *Reviewer opens a draft.* `404`. (A-10)
+- [x] **EC-TEN-8** *An endpoint is called directly, bypassing the UI, by a role that isn't allowed* (for example, an inspector calling assign or approve). `403`. The UI hiding the button is never the only check. (NFR-SEC-3)
 
 ### Templates (EC-TPL)
 
-- [ ] **EC-TPL-1** *Invalid template definition* (duplicate field keys, an unknown type, min greater than max, a select field with no options, an allowed value that doesn't match the field's type). `422` listing every problem, and nothing is created.
-- [ ] **EC-TPL-2** *Two admins update the same template at once.* One update creates the next version. The other gets `409` and must retry from the latest version. Version numbers never collide or skip.
-- [ ] **EC-TPL-3** *A draft is created while a new version is being published.* The draft gets whichever version was fully committed. A partly written version is never visible.
-- [ ] **EC-TPL-4** *Report on an old template version.* Opening, editing and submitting it all use its own version's fields and rules. Newer versions don't affect it. (FR-TPL-6, A-5)
-- [ ] **EC-TPL-5** *A field is added, removed or changes type between versions.* A field-value filter matches only reports whose version has that field with a compatible type. Other reports simply don't match; there's no error. (A-11, A-25)
+- [x] **EC-TPL-1** *Invalid template definition* (duplicate field keys, an unknown type, min greater than max, a select field with no options, an allowed value that doesn't match the field's type). `422` listing every problem, and nothing is created.
+- [x] **EC-TPL-2** *Two admins update the same template at once.* One update creates the next version. The other gets `409` and must retry from the latest version. Version numbers never collide or skip.
+- [x] **EC-TPL-3** *A draft is created while a new version is being published.* The draft gets whichever version was fully committed. A partly written version is never visible.
+- [x] **EC-TPL-4** *Report on an old template version.* Opening, editing and submitting it all use its own version's fields and rules. Newer versions don't affect it. (FR-TPL-6, A-5)
+- [x] **EC-TPL-5** *A field is added, removed or changes type between versions.* A field-value filter matches only reports whose version has that field with a compatible type. Other reports simply don't match; there's no error. (A-11, A-25)
 
 ### Reports (EC-REP)
 
-- [ ] **EC-REP-1** *Two saves of the same report at once* (two people, or two tabs). The first save wins. The second gets `409` with the current version, and the UI offers to reload. Nothing is merged, and the rejected save writes no audit entry. (A-28)
-- [ ] **EC-REP-2** *A reviewer acts while the inspector is editing a submitted report.* Whichever commits first wins. If the report was assigned first, the inspector's save gets `409` because it's now `in_review` and locked. If the save was first, the assignment goes ahead and the reviewer sees the saved content. (A-1)
-- [ ] **EC-REP-3** *Edit after submission with no reason, or only whitespace.* `422`, and nothing is saved. (FR-REP-5)
-- [ ] **EC-REP-4** *Edit after submission that changes nothing.* Nothing is saved and no audit entry is written. The response says explicitly that there were no changes.
-- [ ] **EC-REP-5** *Edit after submission that leaves the report invalid* (for example, clearing a required field). `422`. A submitted report must always pass full validation. (A-1)
-- [ ] **EC-REP-6** *Edit while `in_review`, `approved` or `rejected`.* `409`: the report is locked in this status. (A-1, A-4)
-- [ ] **EC-REP-7** *Saving a draft with a wrongly typed or out-of-range value* (text in a number field, too long, not an allowed value). `422`, with an error for each field. Required fields aren't checked until submission.
-- [ ] **EC-REP-8** *Submitting an incomplete or invalid report.* `422` listing every failing field at once. The status stays `draft`.
-- [ ] **EC-REP-9** *Submit sent twice* (a double click or a client retry). The first moves the report to `submitted`. The second gets `409` because the report is no longer a draft. Only one audit entry is written.
-- [ ] **EC-REP-10** *A transition that isn't allowed* (approving a draft, submitting an approved report, sending back a report that isn't rejected). `409`, with the current status.
-- [ ] **EC-REP-11** *Send-back by someone other than the owner or an admin.* `403`. (A-2)
-- [ ] **EC-REP-12** *Unknown field key in a save.* `422`. Unknown fields are never silently dropped.
-- [ ] **EC-REP-13** *Request body larger than the limit.* `413`.
+- [x] **EC-REP-1** *Two saves of the same report at once* (two people, or two tabs). The first save wins. The second gets `409` with the current version, and the UI offers to reload. Nothing is merged, and the rejected save writes no audit entry. (A-28)
+- [x] **EC-REP-2** *A reviewer acts while the inspector is editing a submitted report.* Whichever commits first wins. If the report was assigned first, the inspector's save gets `409` because it's now `in_review` and locked. If the save was first, the assignment goes ahead and the reviewer sees the saved content. (A-1)
+- [x] **EC-REP-3** *Edit after submission with no reason, or only whitespace.* `422`, and nothing is saved. (FR-REP-5)
+- [x] **EC-REP-4** *Edit after submission that changes nothing.* Nothing is saved and no audit entry is written. The response says explicitly that there were no changes.
+- [x] **EC-REP-5** *Edit after submission that leaves the report invalid* (for example, clearing a required field). `422`. A submitted report must always pass full validation. (A-1)
+- [x] **EC-REP-6** *Edit while `in_review`, `approved` or `rejected`.* `409`: the report is locked in this status. (A-1, A-4)
+- [x] **EC-REP-7** *Saving a draft with a wrongly typed or out-of-range value* (text in a number field, too long, not an allowed value). `422`, with an error for each field. Required fields aren't checked until submission.
+- [x] **EC-REP-8** *Submitting an incomplete or invalid report.* `422` listing every failing field at once. The status stays `draft`.
+- [x] **EC-REP-9** *Submit sent twice* (a double click or a client retry). The first moves the report to `submitted`. The second gets `409` because the report is no longer a draft. Only one audit entry is written.
+- [x] **EC-REP-10** *A transition that isn't allowed* (approving a draft, submitting an approved report, sending back a report that isn't rejected). `409`, with the current status.
+- [x] **EC-REP-11** *Send-back by someone other than the owner or an admin.* `403`. (A-2)
+- [x] **EC-REP-12** *Unknown field key in a save.* `422`. Unknown fields are never silently dropped.
+- [x] **EC-REP-13** *Request body larger than the limit.* `413`.
 
 ### Bulk import (EC-BLK)
 
-- [ ] **EC-BLK-1** *Bad header* (an unknown column, a duplicated column, a missing column for a required field, a missing `reference` column). The whole file is rejected before any row is processed. The response lists every header problem, and no reports are created. (A-17, A-18)
-- [ ] **EC-BLK-2** *Empty file, header only, not a CSV, or an unreadable encoding.* Rejected with a clear error, and nothing is created. A UTF-8 byte-order mark (BOM), surrounding whitespace in headers and CRLF line endings are accepted.
-- [ ] **EC-BLK-3** *More than 10,000 rows, or a file over the size limit.* Rejected at upload with `413` or `422`, and no job is started. (A-19)
-- [ ] **EC-BLK-4** *Some bad rows.* Valid rows are created. Each failed row is listed with its row number, the field and the error. The job ends as completed, not failed. (A-16)
-- [ ] **EC-BLK-5** *Every row is bad.* The job completes with 0 created and every row's error listed.
-- [ ] **EC-BLK-6** *A malformed row* (the wrong number of columns, a broken quote). That row fails with a parse error, and later rows carry on if the parser can recover. If it can't, the file is rejected, naming the line where it went wrong.
-- [ ] **EC-BLK-7** *Duplicate `reference` within one file.* The first row is processed. Later rows with the same reference fail as duplicates. (A-17)
-- [ ] **EC-BLK-8** *A row's `reference` was already imported earlier.* The row is skipped and reported as "already imported", separately from failures, and nothing is updated. (A-19)
-- [ ] **EC-BLK-9** *The same file uploaded twice.* The second upload returns the first import's result. No new job, reports or audit entries are created. This also holds when both uploads arrive at the same moment. (A-17, FR-BLK-6)
-- [ ] **EC-BLK-10** *A corrected file is re-uploaded.* Only rows not already imported are created. Rows that succeeded before are skipped. (A-17)
-- [ ] **EC-BLK-11** *The worker crashes halfway.* The job is retried and continues from the progress already committed. Rows committed before the crash aren't duplicated, and the final summary counts each row exactly once.
-- [ ] **EC-BLK-12** *The same job runs twice* (duplicate delivery or two workers). Only one run processes rows at a time. Even if both run, unique references prevent duplicate reports and audit entries, and progress isn't double-counted.
-- [ ] **EC-BLK-13** *A job keeps failing* (for example, the database is unavailable). After a limited number of retries the job is marked failed, and the UI shows the error. Rows already created stay created and are counted in the summary; nothing fails silently.
-- [ ] **EC-BLK-14** *The template is updated during an import.* The import keeps validating against the version pinned at upload. (A-18)
-- [ ] **EC-BLK-15** *The uploader is removed, or their role changes, during an import.* The import finishes, and its reports are owned by the uploader, who had permission at upload time.
-- [ ] **EC-BLK-16** *The user leaves the page during an import.* The job carries on. Progress and the summary are read from the server whenever the user returns.
+- [x] **EC-BLK-1** *Bad header* (an unknown column, a duplicated column, a missing column for a required field, a missing `reference` column). The whole file is rejected before any row is processed. The response lists every header problem, and no reports are created. (A-17, A-18)
+- [x] **EC-BLK-2** *Empty file, header only, not a CSV, or an unreadable encoding.* Rejected with a clear error, and nothing is created. A UTF-8 byte-order mark (BOM), surrounding whitespace in headers and CRLF line endings are accepted.
+- [x] **EC-BLK-3** *More than 10,000 rows, or a file over the size limit.* Rejected at upload with `413` or `422`, and no job is started. (A-19)
+- [x] **EC-BLK-4** *Some bad rows.* Valid rows are created. Each failed row is listed with its row number, the field and the error. The job ends as completed, not failed. (A-16)
+- [x] **EC-BLK-5** *Every row is bad.* The job completes with 0 created and every row's error listed.
+- [x] **EC-BLK-6** *A malformed row* (the wrong number of columns, a broken quote). That row fails with a parse error, and later rows carry on if the parser can recover. If it can't, the file is rejected, naming the line where it went wrong.
+- [x] **EC-BLK-7** *Duplicate `reference` within one file.* The first row is processed. Later rows with the same reference fail as duplicates. (A-17)
+- [x] **EC-BLK-8** *A row's `reference` was already imported earlier.* The row is skipped and reported as "already imported", separately from failures, and nothing is updated. (A-19)
+- [x] **EC-BLK-9** *The same file uploaded twice.* The second upload returns the first import's result. No new job, reports or audit entries are created. This also holds when both uploads arrive at the same moment. (A-17, FR-BLK-6)
+- [x] **EC-BLK-10** *A corrected file is re-uploaded.* Only rows not already imported are created. Rows that succeeded before are skipped. (A-17)
+- [x] **EC-BLK-11** *The worker crashes halfway.* The job is retried and continues from the progress already committed. Rows committed before the crash aren't duplicated, and the final summary counts each row exactly once.
+- [x] **EC-BLK-12** *The same job runs twice* (duplicate delivery or two workers). Only one run processes rows at a time. Even if both run, unique references prevent duplicate reports and audit entries, and progress isn't double-counted.
+- [x] **EC-BLK-13** *A job keeps failing* (for example, the database is unavailable). After a limited number of retries the job is marked failed, and the UI shows the error. Rows already created stay created and are counted in the summary; nothing fails silently.
+- [x] **EC-BLK-14** *The template is updated during an import.* The import keeps validating against the version pinned at upload. (A-18)
+- [x] **EC-BLK-15** *The uploader is removed, or their role changes, during an import.* The import finishes, and its reports are owned by the uploader, who had permission at upload time.
+- [x] **EC-BLK-16** *The user leaves the page during an import.* The job carries on. Progress and the summary are read from the server whenever the user returns.
 
 ### Review queue and decisions (EC-REV)
 
-- [ ] **EC-REV-1** *Two reviewers assign the same report to themselves at once.* Exactly one succeeds. The other gets `409` saying the report is already taken, and their queue refreshes. (NFR-INT-2)
-- [ ] **EC-REV-2** *An admin assigns a report while a reviewer is self-assigning it.* Same as EC-REV-1: the first to commit wins, and the other gets `409`.
-- [ ] **EC-REV-3** *Self-assigning a report that isn't `submitted`.* `409`, with the current status.
-- [ ] **EC-REV-4** *An admin assigns a report to someone who isn't an active reviewer in the tenant.* `422`.
-- [ ] **EC-REV-5** *An admin reassigns an `in_review` report.* The assignee changes, and a "reassigned" audit entry records the old and new reviewer. (A-8)
-- [ ] **EC-REV-6** *A decision from a reviewer who isn't the assigned one* (including one who was just reassigned away). `403`.
-- [ ] **EC-REV-7** *Approve or reject with no reason, or only whitespace.* `422`. (FR-REV-9)
-- [ ] **EC-REV-8** *Two decisions at once* (a double click, or approve and reject racing). Exactly one is applied. The other gets `409`, and only one audit entry is written.
-- [ ] **EC-REV-9** *Paging while data changes.* Cursor pagination never shows a row twice and never skips a row that still matches the filter, because ties in the sort order are broken by ID. A report whose status changes may drop out of the filtered list. (A-14)
-- [ ] **EC-REV-10** *An invalid filter or cursor* (an unknown field key, a value of the wrong type, a "from" date after the "to" date, a tampered cursor). `422` with a clear message, never `500`.
-- [ ] **EC-REV-11** *A filter with no matches.* An empty list, and the UI shows an empty state.
+- [x] **EC-REV-1** *Two reviewers assign the same report to themselves at once.* Exactly one succeeds. The other gets `409` saying the report is already taken, and their queue refreshes. (NFR-INT-2)
+- [x] **EC-REV-2** *An admin assigns a report while a reviewer is self-assigning it.* Same as EC-REV-1: the first to commit wins, and the other gets `409`.
+- [x] **EC-REV-3** *Self-assigning a report that isn't `submitted`.* `409`, with the current status.
+- [x] **EC-REV-4** *An admin assigns a report to someone who isn't an active reviewer in the tenant.* `422`.
+- [x] **EC-REV-5** *An admin reassigns an `in_review` report.* The assignee changes, and a "reassigned" audit entry records the old and new reviewer. (A-8)
+- [x] **EC-REV-6** *A decision from a reviewer who isn't the assigned one* (including one who was just reassigned away). `403`.
+- [x] **EC-REV-7** *Approve or reject with no reason, or only whitespace.* `422`. (FR-REV-9)
+- [x] **EC-REV-8** *Two decisions at once* (a double click, or approve and reject racing). Exactly one is applied. The other gets `409`, and only one audit entry is written.
+- [x] **EC-REV-9** *Paging while data changes.* Cursor pagination never shows a row twice and never skips a row that still matches the filter, because ties in the sort order are broken by ID. A report whose status changes may drop out of the filtered list. (A-14)
+- [x] **EC-REV-10** *An invalid filter or cursor* (an unknown field key, a value of the wrong type, a "from" date after the "to" date, a tampered cursor). `422` with a clear message, never `500`.
+- [x] **EC-REV-11** *A filter with no matches.* An empty list, and the UI shows an empty state.
 
 ### Audit log (EC-AUD)
 
-- [ ] **EC-AUD-1** *The audit write fails.* The whole change is rolled back. A change never exists without its audit entry. (NFR-INT-3)
-- [ ] **EC-AUD-2** *Changing or deleting an audit entry.* The app has no way to do it. The app's database role is also denied UPDATE and DELETE on the audit table. (FR-AUD-8, NFR-INT-4)
-- [ ] **EC-AUD-3** *Bulk import.* Each created report gets its audit entries in the same transaction as the report. A retried job writes no duplicate entries. (FR-AUD-5)
-- [ ] **EC-AUD-4** *Audit entries by a user who was later removed.* The entries stay, and still show who that user was. (A-21)
+- [x] **EC-AUD-1** *The audit write fails.* The whole change is rolled back. A change never exists without its audit entry. (NFR-INT-3)
+- [x] **EC-AUD-2** *Changing or deleting an audit entry.* The app has no way to do it. The app's database role is also denied UPDATE and DELETE on the audit table. (FR-AUD-8, NFR-INT-4)
+- [x] **EC-AUD-3** *Bulk import.* Each created report gets its audit entries in the same transaction as the report. A retried job writes no duplicate entries. (FR-AUD-5)
+- [x] **EC-AUD-4** *Audit entries by a user who was later removed.* The entries stay, and still show who that user was. (A-21)
 
 ### UI (EC-UI)
 
-- [ ] **EC-UI-1** *A network error or a `500`.* An error message with a retry option. Form values the user typed are kept.
-- [ ] **EC-UI-2** *A `409` conflict on save.* A message that someone else changed the report, with an option to reload. The user's unsaved values stay visible until they choose.
-- [ ] **EC-UI-3** *A `422` from the server.* Errors appear next to the fields they belong to, using the same messages as validation in the browser.
-- [ ] **EC-UI-4** *A slow request.* A loading state is shown, and action buttons are disabled while the request is in flight, which prevents double submits.
-- [ ] **EC-UI-5** *Data changed by someone else.* The list and report views refresh (on focus or on a timer) and show when what's on screen may be stale.
-- [ ] **EC-UI-6** *The import progress page is reloaded.* Progress picks up again from the server's state.
+- [x] **EC-UI-1** *A network error or a `500`.* An error message with a retry option. Form values the user typed are kept.
+- [x] **EC-UI-2** *A `409` conflict on save.* A message that someone else changed the report, with an option to reload. The user's unsaved values stay visible until they choose.
+- [x] **EC-UI-3** *A `422` from the server.* Errors appear next to the fields they belong to, using the same messages as validation in the browser.
+- [x] **EC-UI-4** *A slow request.* A loading state is shown, and action buttons are disabled while the request is in flight, which prevents double submits.
+- [x] **EC-UI-5** *Data changed by someone else.* The list and report views refresh (on focus or on a timer) and show when what's on screen may be stale.
+- [x] **EC-UI-6** *The import progress page is reloaded.* Progress picks up again from the server's state.
 
 ---
 
@@ -392,18 +391,18 @@ A request that fails never changes data and never writes an audit entry.
 Deadline: end of day, Sunday 13 December 2026.
 
 - [ ] **DEL-1** A link to a public GitHub repository.
-- [ ] **DEL-2** Source code: backend, frontend, background workers and migrations.
-- [ ] **DEL-3** `README.md`: one-command setup, how to load demo data, test logins for each role, how to run tests.
-- [ ] **DEL-4** `DESIGN.md` (2–4 pages): architecture diagram, data model, main queries and indexes, answers to the design questions below, and what we'd do next.
-- [ ] **DEL-5** `DESIGN.md` explains the choice of language, frameworks, database and libraries, and why.
-- [ ] **DEL-6** `DESIGN.md` compares the simple approach with the chosen one for each main decision, and says where the design wouldn't hold up at the target scale.
-- [ ] **DEL-7** Assumptions are written down.
-- [ ] **DEL-8** Demo data: two tenants, a template and a handful of reports. **[min]**
-- [ ] **DEL-9** Tests for the core rules (see NFR-MNT-6).
+- [x] **DEL-2** Source code: backend, frontend, background workers and migrations.
+- [x] **DEL-3** `README.md`: one-command setup, how to load demo data, test logins for each role, how to run tests.
+- [x] **DEL-4** `DESIGN.md` (2–4 pages): architecture diagram, data model, main queries and indexes, answers to the design questions below, and what we'd do next.
+- [x] **DEL-5** `DESIGN.md` explains the choice of language, frameworks, database and libraries, and why.
+- [x] **DEL-6** `DESIGN.md` compares the simple approach with the chosen one for each main decision, and says where the design wouldn't hold up at the target scale.
+- [x] **DEL-7** Assumptions are written down.
+- [x] **DEL-8** Demo data: two tenants, a template and a handful of reports. **[min]**
+- [x] **DEL-9** Tests for the core rules (see NFR-MNT-6).
 - [ ] **DEL-10** `ai/`: full exports of the AI conversations, including the planning and research chats, as Markdown, JSON or the tool's own export format. If a tool can't export, screenshots or copied text are acceptable.
 - [ ] **DEL-11** `ai/AI_NOTES.md`: how the AI tools were used; 3–5 moments where the AI was wrong or suboptimal, and how that was noticed and corrected; anything deliberately written or rewritten by hand.
 - [ ] **DEL-12** Secrets, API keys and personal data removed before sharing.
-- [ ] **DEL-13** Commits made along the way with meaningful messages, not squashed into one.
+- [x] **DEL-13** Commits made along the way with meaningful messages, not squashed into one.
 
 ---
 
@@ -411,13 +410,13 @@ Deadline: end of day, Sunday 13 December 2026.
 
 Where something wasn't built, the answer describes how it would be.
 
-- [ ] **DQ-1** Data model: how are templates, reports and field values stored? What did we reject, and why?
-- [ ] **DQ-2** Queries and indexes: what are the main read and write queries, and which indexes support them? How does the review list query stay fast at 1 million reports?
-- [ ] **DQ-3** Field-value filters: how does filtering on a value inside a report work efficiently when every template is different?
-- [ ] **DQ-4** Concurrent edits: what happens when two people save the same report at once, or a reviewer acts while the inspector is editing?
-- [ ] **DQ-5** Sync vs async: what runs in the request, what runs in the background, and why? What happens if a background job fails halfway or runs twice?
-- [ ] **DQ-6** UI and fresh data: how does the UI show progress and pick up changes made by others? When does it re-fetch?
-- [ ] **DQ-7** Validation: where are the rules defined, and how do the form, the API and bulk import stay consistent?
-- [ ] **DQ-8** Security: where are role checks enforced, and how is tenant isolation guaranteed?
-- [ ] **DQ-9** Structure: how is the code organised, and where do business rules live?
-- [ ] **DQ-10** Audit: how do we make sure every change produces an audit entry, including from bulk imports, and how does the audit log stay fast to query as it grows?
+- [x] **DQ-1** Data model: how are templates, reports and field values stored? What did we reject, and why?
+- [x] **DQ-2** Queries and indexes: what are the main read and write queries, and which indexes support them? How does the review list query stay fast at 1 million reports?
+- [x] **DQ-3** Field-value filters: how does filtering on a value inside a report work efficiently when every template is different?
+- [x] **DQ-4** Concurrent edits: what happens when two people save the same report at once, or a reviewer acts while the inspector is editing?
+- [x] **DQ-5** Sync vs async: what runs in the request, what runs in the background, and why? What happens if a background job fails halfway or runs twice?
+- [x] **DQ-6** UI and fresh data: how does the UI show progress and pick up changes made by others? When does it re-fetch?
+- [x] **DQ-7** Validation: where are the rules defined, and how do the form, the API and bulk import stay consistent?
+- [x] **DQ-8** Security: where are role checks enforced, and how is tenant isolation guaranteed?
+- [x] **DQ-9** Structure: how is the code organised, and where do business rules live?
+- [x] **DQ-10** Audit: how do we make sure every change produces an audit entry, including from bulk imports, and how does the audit log stay fast to query as it grows?
