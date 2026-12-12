@@ -2,11 +2,7 @@
 export function LoadMoreButton({ query }) {
   if (!query.hasNextPage) return null;
   return (
-    <button
-      type="button"
-      onClick={() => query.fetchNextPage()}
-      disabled={query.isFetchingNextPage}
-    >
+    <button type="button" onClick={() => query.fetchNextPage()} disabled={query.isFetchingNextPage}>
       {query.isFetchingNextPage ? 'Loading…' : 'Load more'}
     </button>
   );

@@ -6,6 +6,7 @@ import { LoadMoreButton } from '../../components/common/LoadMoreButton.jsx';
 import { StatusBadge } from '../../components/common/StatusBadge.jsx';
 import { formatStatus, formatTime } from '../../components/common/format.js';
 import { QueryState } from '../../components/state/QueryState.jsx';
+import { StaleIndicator } from '../../components/state/StaleIndicator.jsx';
 import { useMyReports } from '../../hooks/useReports.js';
 
 /** The inspector's own reports, newest created first, filtered by status. */
@@ -16,7 +17,9 @@ export function MyReportsPage() {
 
   return (
     <>
-      <h1>My reports</h1>
+      <h1>
+        My reports <StaleIndicator query={reports} />
+      </h1>
       <p>
         <Link to="/reports/new">New report</Link> · <Link to="/imports/new">Upload CSV</Link>
       </p>

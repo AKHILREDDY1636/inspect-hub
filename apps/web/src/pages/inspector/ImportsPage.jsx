@@ -4,6 +4,7 @@ import { LoadMoreButton } from '../../components/common/LoadMoreButton.jsx';
 import { StatusBadge } from '../../components/common/StatusBadge.jsx';
 import { formatTime } from '../../components/common/format.js';
 import { QueryState } from '../../components/state/QueryState.jsx';
+import { StaleIndicator } from '../../components/state/StaleIndicator.jsx';
 import { useImports } from '../../hooks/useImports.js';
 
 /** Imports, newest first: the inspector's own, or every import in the tenant for an admin. */
@@ -12,7 +13,9 @@ export function ImportsPage() {
   const items = allItems(imports);
   return (
     <>
-      <h1>Imports</h1>
+      <h1>
+        Imports <StaleIndicator query={imports} />
+      </h1>
       <QueryState query={imports} isEmpty={items.length === 0} empty="No imports yet.">
         <table>
           <thead>

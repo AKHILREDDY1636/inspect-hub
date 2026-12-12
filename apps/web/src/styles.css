@@ -83,3 +83,8 @@ small {
 button[aria-pressed='true'] {
   font-weight: bold;
 }
+.stale {
+  margin-left: 1rem;
+  font-size: 0.875rem;
+  font-weight: normal;
+}

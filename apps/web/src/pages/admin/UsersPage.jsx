@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { formatTime } from '../../components/common/format.js';
 import { ErrorMessage } from '../../components/state/ErrorMessage.jsx';
 import { QueryState } from '../../components/state/QueryState.jsx';
+import { StaleIndicator } from '../../components/state/StaleIndicator.jsx';
 import { useMe } from '../../hooks/useAuth.js';
 import { useAddUser, useChangeRole, useRemoveUser, useUsers } from '../../hooks/useUsers.js';
 
@@ -33,7 +34,9 @@ export function UsersPage() {
 
   return (
     <>
-      <h1>Users</h1>
+      <h1>
+        Users <StaleIndicator query={users} />
+      </h1>
       <AddUserForm />
       <h2>Everyone in {me.data.tenant.name}</h2>
       <ErrorMessage error={changeRole.error ?? remove.error} />

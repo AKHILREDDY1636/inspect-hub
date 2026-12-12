@@ -5,6 +5,7 @@ import { LoadMoreButton } from '../../components/common/LoadMoreButton.jsx';
 import { StatusBadge } from '../../components/common/StatusBadge.jsx';
 import { formatTime } from '../../components/common/format.js';
 import { QueryState } from '../../components/state/QueryState.jsx';
+import { StaleIndicator } from '../../components/state/StaleIndicator.jsx';
 import { importFinished, useImport, useImportRows } from '../../hooks/useImports.js';
 
 const OUTCOMES = ['failed', 'skipped', 'created'];
@@ -23,7 +24,10 @@ export function ImportDetailPage() {
     <QueryState query={job}>
       {item && (
         <>
-          <h1>Import: {item.fileName}</h1>
+          <h1>
+            Import: {item.fileName}
+            {importFinished(item.status) && <StaleIndicator query={job} />}
+          </h1>
           {state?.existingImport && (
             <p className="banner">
               This file was uploaded before, so nothing new was created. This is the earlier import.
@@ -34,8 +38,8 @@ export function ImportDetailPage() {
             {item.templateVersion} · uploaded by {item.uploadedBy.displayName},{' '}
             {formatTime(item.createdAt)}
           </p>
-          <progress value={item.processedRows} max={item.totalRows} />{' '}
-          {item.processedRows} of {item.totalRows} rows processed
+          <progress value={item.processedRows} max={item.totalRows} /> {item.processedRows} of{' '}
+          {item.totalRows} rows processed
           <p>
             Created {item.createdCount} · failed {item.failedCount} · skipped {item.skippedCount}
             {item.finishedAt && ` · finished ${formatTime(item.finishedAt)}`}

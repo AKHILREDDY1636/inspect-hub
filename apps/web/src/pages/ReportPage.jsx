@@ -5,11 +5,13 @@ import { HistoryList } from '../components/common/HistoryList.jsx';
 import { ReportActions } from '../components/common/ReportActions.jsx';
 import { StatusBadge } from '../components/common/StatusBadge.jsx';
 import { formatTime } from '../components/common/format.js';
+import { ConflictDialog } from '../components/dialogs/ConflictDialog.jsx';
 import { ReasonDialog } from '../components/dialogs/ReasonDialog.jsx';
 import { TemplateForm } from '../components/form/TemplateForm.jsx';
 import { fromAnswers, toAnswers } from '../components/form/toAnswers.js';
 import { ErrorMessage } from '../components/state/ErrorMessage.jsx';
 import { QueryState } from '../components/state/QueryState.jsx';
+import { StaleIndicator } from '../components/state/StaleIndicator.jsx';
 import {
   useReport,
   useReportHistory,
@@ -17,6 +19,9 @@ import {
   useSubmitReport,
 } from '../hooks/useReports.js';
 import { useTemplateVersion } from '../hooks/useTemplates.js';
+
+// A request worth trying again as it was: no answer at all, or a server failure (EC-UI-1).
+const retryable = (error) => error && (error.status === 0 || error.status >= 500);
 
 // Errors by field, from validateAnswers or a 422's details.fields: { [field]: message }.
 const byField = (errors) => Object.fromEntries(errors.map((error) => [error.field, error.message]));
@@ -35,22 +40,23 @@ export function ReportPage() {
   const history = useReportHistory(id);
   return (
     <QueryState query={report}>
-      {report.data && <ReportView report={report.data} />}
+      {report.data && <ReportView report={report.data} query={report} />}
       <HistoryList query={history} />
     </QueryState>
   );
 }
 
-function ReportView({ report }) {
+function ReportView({ report, query }) {
   const version = useTemplateVersion(report.template.id, report.templateVersion);
   return (
     <>
       <h1>
         {report.template.name} {report.reference ? `· ${report.reference}` : ''}
+        <StaleIndicator query={query} />
       </h1>
       <p>
-        <StatusBadge status={report.status} /> · version {report.version} · template
-        version {report.templateVersion} · inspector {report.inspector.displayName}
+        <StatusBadge status={report.status} /> · version {report.version} · template version{' '}
+        {report.templateVersion} · inspector {report.inspector.displayName}
         {report.assignee && ` · assigned to ${report.assignee.displayName}`}
         <br />
         <small>
@@ -60,18 +66,25 @@ function ReportView({ report }) {
       </p>
       <ReportActions report={report} />
       <QueryState query={version}>
-        {version.data && <ReportEditor report={report} definition={version.data.definition} />}
+        {version.data && (
+          <ReportEditor
+            report={report}
+            definition={version.data.definition}
+            reload={() => query.refetch()}
+          />
+        )}
       </QueryState>
     </>
   );
 }
 
-function ReportEditor({ report, definition }) {
+function ReportEditor({ report, definition, reload }) {
   const [form, setForm] = useState(() => loadForm(definition, report));
   const [touched, setTouched] = useState(() => new Set());
   const [checkMode, setCheckMode] = useState(null); // set once the user tries to save or submit
   const [serverErrors, setServerErrors] = useState({});
   const [askingReason, setAskingReason] = useState(false);
+  const [reloading, setReloading] = useState(false);
   const save = useSaveAnswers(report.id);
   const submit = useSubmitReport(report.id);
 
@@ -110,6 +123,7 @@ function ReportEditor({ report, definition }) {
   }
 
   function showServerErrors(error) {
+    if (error.status === 409) setAskingReason(false);
     if (error.code === 'VALIDATION_FAILED' && error.details?.fields) {
       setServerErrors(byField(error.details.fields));
       focusFirst(error.details.fields);
@@ -145,9 +159,31 @@ function ReportEditor({ report, definition }) {
     return submit.mutate(form.version, { onError: showServerErrors });
   }
 
+  // Replace what's on screen with the server's latest version, dropping unsaved edits.
+  async function reloadLatest() {
+    setReloading(true);
+    const { data } = await reload();
+    setReloading(false);
+    save.reset();
+    submit.reset();
+    setServerErrors({});
+    setCheckMode(null);
+    if (data) setForm(loadForm(definition, data));
+  }
+
   const busy = save.isPending || submit.isPending;
+  const error = save.error ?? submit.error;
+  const conflict = error?.status === 409 ? error : null;
   return (
     <form onSubmit={(event) => event.preventDefault()} noValidate>
+      {report.version !== form.version && !conflict && (
+        <p className="banner">
+          This report was changed by someone else. Your unsaved changes are still here.{' '}
+          <button type="button" onClick={reloadLatest} disabled={reloading}>
+            Reload and discard them
+          </button>
+        </p>
+      )}
       <TemplateForm
         definition={definition}
         values={form.values}
@@ -171,7 +207,23 @@ function ReportEditor({ report, definition }) {
           )}
         </p>
       )}
-      {!askingReason && <ErrorMessage error={save.error ?? submit.error} />}
+      {!askingReason && !conflict && (
+        <ErrorMessage
+          error={error}
+          onRetry={retryable(error) ? (save.error ? startSave : startSubmit) : undefined}
+        />
+      )}
+      {conflict && (
+        <ConflictDialog
+          error={conflict}
+          reloading={reloading}
+          onReload={reloadLatest}
+          onClose={() => {
+            save.reset();
+            submit.reset();
+          }}
+        />
+      )}
       {askingReason && (
         <ReasonDialog
           title="Why are you changing a submitted report?"

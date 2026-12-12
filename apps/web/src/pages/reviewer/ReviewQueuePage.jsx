@@ -7,6 +7,7 @@ import { EMPTY_FILTERS, ReportFilters } from '../../components/common/ReportFilt
 import { StatusBadge } from '../../components/common/StatusBadge.jsx';
 import { formatTime } from '../../components/common/format.js';
 import { QueryState } from '../../components/state/QueryState.jsx';
+import { StaleIndicator } from '../../components/state/StaleIndicator.jsx';
 import { useMe } from '../../hooks/useAuth.js';
 import { useReviewQueue } from '../../hooks/useReviewQueue.js';
 import { filterErrors, useUrlFilters } from '../../hooks/useUrlFilters.js';
@@ -25,7 +26,9 @@ export function ReviewQueuePage() {
 
   return (
     <>
-      <h1>{user.role === 'admin' ? 'Reports' : 'Review queue'}</h1>
+      <h1>
+        {user.role === 'admin' ? 'Reports' : 'Review queue'} <StaleIndicator query={queue} />
+      </h1>
       <ReportFilters
         key={JSON.stringify(applied)}
         role={user.role}

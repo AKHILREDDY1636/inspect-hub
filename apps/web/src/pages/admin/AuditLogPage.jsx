@@ -5,6 +5,7 @@ import { allItems } from '../../api/cursorPages.js';
 import { LoadMoreButton } from '../../components/common/LoadMoreButton.jsx';
 import { formatChanges, formatTime } from '../../components/common/format.js';
 import { QueryState } from '../../components/state/QueryState.jsx';
+import { StaleIndicator } from '../../components/state/StaleIndicator.jsx';
 import { useAuditLog } from '../../hooks/useAuditLog.js';
 import { filterErrors, useUrlFilters } from '../../hooks/useUrlFilters.js';
 import { useDirectory } from '../../hooks/useUsers.js';
@@ -24,7 +25,9 @@ export function AuditLogPage() {
   const items = allItems(log);
   return (
     <>
-      <h1>Audit log</h1>
+      <h1>
+        Audit log <StaleIndicator query={log} />
+      </h1>
       <AuditFilters
         key={JSON.stringify(applied)}
         filters={filters}
