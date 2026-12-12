@@ -42,6 +42,16 @@ Every demo user's password is `inspecthub-demo`. These are local demo accounts o
 | `globex` | inspector | `inspector@globex.test` | Ivo Inspector |
 | `globex` | reviewer | `reviewer@globex.test` | Rita Reviewer |
 
+## What each role can do
+
+Each user has one role in one tenant, and sees only that tenant's data. The server enforces every rule; the screens only hide what a role can't use. The full table is in [docs/RULES.md §1](docs/RULES.md).
+
+| Role | Can | Can't |
+|---|---|---|
+| **Inspector** | Create reports from the latest template version; edit their own drafts freely; submit; edit a submitted report with a reason until a reviewer takes it; send their rejected reports back to draft; upload CSVs and follow their imports; see their own reports and their history | See other inspectors' reports, the review queue or the audit log; change a report once it's in review, approved or rejected |
+| **Reviewer** | See every report except drafts in the review queue, with filters; assign a submitted report to themselves; approve or reject reports assigned to them, with a reason; see a report's history | Edit answers; see drafts; assign reports to others; decide reports assigned to someone else |
+| **Admin** | See every report, drafts included; assign a submitted report to a reviewer, or reassign one in review; send rejected reports back to draft; add users, change their role, remove (deactivate) them; see every import and the tenant-wide audit log | Edit answers; approve or reject; change or remove their own account, so every tenant keeps an admin |
+
 ## The demo CSV
 
 [`packages/db/fixtures/demo-import.csv`](packages/db/fixtures/demo-import.csv) is for **Upload CSV**, signed in as an inspector, with the *Property inspection* template. The header row is the template's field keys plus a `reference` column, which must be unique per tenant and template. Its 9 rows give 5 created reports (submitted, ready for review) and 4 failed rows:
@@ -54,6 +64,41 @@ Every demo user's password is `inspecthub-demo`. These are local demo accounts o
 | 8 | DEMO-002 | failed: the reference appears on an earlier row |
 
 Uploading the identical file again creates nothing and shows the earlier import. A copy with changed bytes but the same references is a new import whose rows already imported end up *skipped*.
+
+### Upload rules and limits
+
+The full format is in [docs/RULES.md §5](docs/RULES.md).
+
+| Rule | Detail |
+|---|---|
+| Size | At most 20 MiB and 10,000 data rows. A larger file is refused before anything is imported. |
+| File | UTF-8 (a byte-order mark is fine), comma-separated with standard quoting, LF or CRLF line endings, a header row first. Blank lines are skipped. |
+| Header | Field keys, in any order: a `reference` column and every required field are required; optional fields may be left out; any other column is refused. A bad header refuses the whole file and lists every problem. |
+| Values | An empty cell means no value. Numbers like `3` or `3.50` (no thousands separators); dates as `YYYY-MM-DD` only; yes/no as `yes`/`no`, `true`/`false` or `1`/`0`; select values must match an option (case doesn't matter). |
+| `reference` | 1 to 100 characters, unique per template. A reference repeated within the file fails; one imported in an earlier upload is *skipped*. |
+| Result | Valid rows become submitted reports owned by the uploader, on the template version pinned at upload. Invalid rows create nothing and are listed with row number, field and message. The import completes even if every row fails. |
+
+## Templates
+
+A template is a JSON definition: sections, each with fields that have a key, a label, a type (`text`, `number`, `date`, `select` or `yesno`), a required flag and simple rules. The format and every validation rule are in [docs/RULES.md §3](docs/RULES.md).
+
+**How templates are created in this version.** There's no screen or HTTP endpoint for creating or editing templates; the brief allows a script, and the app has no builder. The seed ([`packages/db/src/seed.js`](packages/db/src/seed.js)) creates the demo template for each tenant through the same services an API would call, `templates.create` and then `templates.publishVersion` in `packages/core`. So the same rules apply: admin only, the whole definition validated with every problem listed, and a `template.created` or `template.version_created` audit entry. The definitions are in [`packages/domain/fixtures/propertyInspection.js`](packages/domain/fixtures/propertyInspection.js).
+
+**How updates work.** A published version never changes. Updating a template publishes a complete new version, based on the version the admin started from; if someone published in between, it's refused as a conflict. New reports and CSV uploads use the latest version, and existing reports stay on the version they were created with.
+
+**To change the demo template,** edit the fixture, then recreate the database, because the seed only runs on an empty one: `docker compose down -v && docker compose up --build`. The fixture is also used by the tests, so run `npm test` too. The two `POST` endpoints are specified in [docs/API.md §5](docs/API.md) but not exposed.
+
+## Known limitations
+
+Deliberate gaps in this version, most listed as next steps in [DESIGN.md](DESIGN.md):
+
+- **Templates** can only be created or changed through the seed (see Templates above); there's no screen or endpoint.
+- **Accounts:** admins set temporary passwords; there's no password reset, forced password change, sign-in rate limiting or login auditing. A removed user can't be reactivated, and their email stays taken in that tenant.
+- **Review queue:** one fixed sort per role (newest submitted for reviewers, newest created for admins) and no total count. There's no free-text search; the field filter is equality on one field of one chosen template.
+- **Reports:** approved reports are final, and no report can be deleted. Reports stay on their template version; there's no moving a report to a newer one.
+- **Imports** only create reports; they never update existing ones.
+- **Freshness:** lists poll and refetch on focus; there are no live push updates.
+- **Scale:** filtering on a field value that few or no reports have reads the whole tenant (about 190 ms at 200,000 reports; see DESIGN.md §4), and the audit log isn't partitioned.
 
 ## Run the tests
 

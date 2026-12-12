@@ -54,7 +54,7 @@ Each choice against its simpler alternative; the full comparison is ARCHITECTURE
 
 Tables: `tenants`, `users`, `session`, `templates`, `template_versions` (immutable `definition` JSONB), `reports`, `imports`, `import_files`, `import_row_results`, `audit_log` (DATA_MODEL.md §5). Every tenant table has `tenant_id NOT NULL`, forced RLS and composite foreign keys on `(tenant_id, id)`, so nothing can reference another tenant's row.
 
-**Reports** have real columns for whatever is filtered, sorted or enforced (`status`, `inspector_id`, `assignee_id`, `template_version_id`, `reference`, `version` and the timestamps) and one **`answers` JSONB** column keyed by field key, normalised by the shared validator. CHECK constraints encode the status machine's invariants. A report stays on its template version (A-5).
+**Reports** have real columns for whatever is filtered, sorted or enforced (`status`, `inspector_id`, `assignee_id`, `template_version_id`, `reference`, `version` and the timestamps) and one **`answers` JSONB** column keyed by field key, normalised by the shared validator. CHECK constraints encode the status machine's invariants. A report stays on its template version (A-5). Templates are created and versioned only by the seed script, through the same services an API would use (admin check, validation, audit); there's no template endpoint or builder in this version (README.md, Templates).
 
 **Storing ~80 values per report at 1M reports (~80M values):**
 
